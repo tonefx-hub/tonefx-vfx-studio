@@ -1,0 +1,52 @@
+{
+  "name": "Lab Trem",
+  "category": "Tremolo",
+  "menu": "MOD",
+  "id": "0x04000F01",
+  "sources": [
+    "../../../../examples/fx/labtrem/labtrem.c"
+  ],
+  "params": [
+    {
+      "name": "Depth",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 60,
+      "f3": 21
+    },
+    {
+      "name": "Rate",
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1,
+      "default": 4,
+      "f3": 34
+    },
+    {
+      "name": "Shape",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 30,
+      "f3": 21
+    },
+    {
+      "name": "Stereo",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 0,
+      "f3": 21
+    },
+    {
+      "name": "Level",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    }
+  ],
+  "cost": "auto"
+}

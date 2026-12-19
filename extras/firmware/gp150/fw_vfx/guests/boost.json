@@ -1,0 +1,26 @@
+{
+  "name": "Boost",
+  "category": "Boost",
+  "menu": "PRE",
+  "id": "0x0f010001",
+  "sources": [
+    "../../../../../hostfx/guest/boost.c"
+  ],
+  "params": [
+    {
+      "name": "Drive",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40
+    },
+    {
+      "name": "Level",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50
+    }
+  ],
+  "cost": "auto"
+}

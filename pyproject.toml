@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tonefx-vfx-studio"
+version = "0.1.0"
+description = "ToneFX VFX Studio: write, build, hear and publish guitar effects for multi-effects pedals (Linux and Windows)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+# the SDK does the build, test, preview and packaging; pinned to the commit below (same as the SDK's pushed main, 3040c83)
+dependencies = [
+  "tonefx-vfx-sdk[emu,preview,pedal] @ git+https://github.com/ricardojlrufino/tonefx-vfx-effects-sdk@3040c83c28c7a72175563f57a1d32f12c9db9ba3",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[project.scripts]
+tonefx-studio = "tonefx_studio.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "backend" }
+packages = ["tonefx_studio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

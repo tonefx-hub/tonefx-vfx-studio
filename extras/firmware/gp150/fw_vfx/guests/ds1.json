@@ -1,0 +1,36 @@
+{
+  "name": "DS1",
+  "category": "Distortion",
+  "menu": "DST",
+  "id": "0x03000F11",
+  "sources": [
+    "../../../../examples/fx/ds1/ds1.c"
+  ],
+  "params": [
+    {
+      "name": "Dist",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Tone",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Level",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    }
+  ],
+  "cost": "auto"
+}

@@ -1,0 +1,6 @@
+{
+  "description": "VFX v5: os guests viram efeitos de verdade na lista de cada bloco (sem host, sem knob Slot). No boot, um gancho em lib_init copia cada guest (a entrada da biblioteca que o sdk.build faz do manifesto, num .vfx: python -m fw_vfx.listext G.json -o g.vfx) dos slots NAM 1..20 e SnapTone 51..100 para a SDRAM e o acrescenta no fim da lista do seu bloco.",
+  "ops": [
+    {"op": "vfx-slots"}
+  ]
+}

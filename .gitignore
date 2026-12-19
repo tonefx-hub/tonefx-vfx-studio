@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+.toolchain/
+build/
+dist/
+frontend/node_modules/
+frontend/dist/
+
+# the user's data, firmware and keys never belong in the repository
+data/
+*.bin
+*.vfx
+credentials.json
+*adminsdk*.json
+.env
+.env.*

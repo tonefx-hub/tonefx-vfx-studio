@@ -1,0 +1,44 @@
+{
+  "name": "EQ 3",
+  "category": "EQ",
+  "menu": "EQ",
+  "id": "0x0f010701",
+  "cost": "auto",
+  "sources": [
+    "eq3.c"
+  ],
+  "params": [
+    {
+      "name": "Low",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Mid",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "High",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Level",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    }
+  ]
+}

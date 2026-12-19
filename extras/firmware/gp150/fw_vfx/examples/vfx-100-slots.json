@@ -1,0 +1,7 @@
+{
+  "description": "VFX com 100 slots NAM (fw_vfx/namslots.py). ATENÇÃO: no primeiro boot o app apaga os 20 slots NAM existentes (capturas e efeitos VFX); guardar antes o que importa. Voltar ao firmware de 20 slots apaga os 100.",
+  "ops": [
+    {"op": "nam-slots", "slots": 100},
+    {"op": "vfx-slots"}
+  ]
+}

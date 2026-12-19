@@ -1,0 +1,28 @@
+{
+  "name": "Quarter",
+  "category": "Delay",
+  "menu": "DLY",
+  "id": "0x0f010902",
+  "cost": 1,
+  "sources": [
+    "quarter.c"
+  ],
+  "params": [
+    {
+      "name": "Mix",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "f3": 21
+    },
+    {
+      "name": "Time",
+      "min": 10,
+      "max": 900,
+      "step": 1,
+      "default": 300,
+      "f3": 25
+    }
+  ]
+}

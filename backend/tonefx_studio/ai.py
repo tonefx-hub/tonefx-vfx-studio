@@ -1,0 +1,224 @@
+"""The AI assistant: one Claude Code run at a time, in the workspace, that writes the effect's C source and builds it with
+`vfx-sdk build --json`. Its stream is turned into the events the screens already draw (start, text, tool_*, code, file,
+build, final, end), so a run replays the same way whether it is watched live or after it ended."""
+import asyncio
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from . import params, projects
+from .config import AI_CONFIG, WORKSPACE
+
+MODEL = os.environ.get("TONEFX_STUDIO_MODEL", "")          # empty: the default of the account
+
+
+class Run:
+    def __init__(self, rid: str, pid: str, prompt: str, followup: bool):
+        self.id, self.pid, self.prompt, self.followup = rid, pid, prompt, followup
+        self.events: list[dict] = []
+        self.status = "queued"
+        self.proc: asyncio.subprocess.Process | None = None
+        self.task: asyncio.Task | None = None
+        self.builds = 0
+        self.created = time.time()
+        self.message: str | None = None
+        self.last_report: dict | None = None
+        self.said: list[str] = []                 # the assistant's own words, the last ones are its summary
+
+    async def emit(self, ev: dict):
+        ev = dict(ev, seq=len(self.events) + 1, ts=round(time.time(), 3))
+        self.events.append(ev)
+
+
+class Assistant:
+    def __init__(self):
+        self.runs: dict[str, Run] = {}            # pid -> the last run of that effect
+        self.current: Run | None = None
+        self.seq = 0
+
+    def available(self) -> bool:
+        return shutil.which("claude") is not None
+
+    def signed_in(self) -> bool:
+        return bool(os.environ.get("ANTHROPIC_API_KEY")) or (AI_CONFIG / ".credentials.json").is_file()
+
+    def state(self, pid: str) -> dict:
+        r = self.runs.get(pid)
+        live = self.current is not None and self.current.pid == pid and self.current.status in ("queued", "running")
+        ai = None
+        if r is not None:
+            ai = {"prompt": r.prompt, "status": r.status, "created": int(r.created), "message": r.message,
+                  "followups": [], "run": r.id}
+        return {"ai": ai, "running": live, "run": r.id if live else None, "model": MODEL or None,
+                "available": self.available(), "signed_in": self.signed_in()}
+
+    async def start(self, pid: str, prompt: str | None) -> Run:
+        if self.current and self.current.status in ("queued", "running"):
+            raise RuntimeError("the assistant is already writing an effect")
+        if not self.available():
+            raise RuntimeError("the Claude Code CLI (claude) is not installed: install it to use the assistant")
+        if not self.signed_in():
+            raise RuntimeError("the assistant is not signed in: run `claude` once, or set ANTHROPIC_API_KEY")
+        projects.folder(pid)
+        self.seq += 1
+        run = Run("r%d-%d" % (int(time.time()), self.seq), pid, (prompt or "").strip(), followup=pid in self.runs)
+        self.runs[pid] = run
+        self.current = run
+        run.task = asyncio.create_task(self._execute(run))
+        return run
+
+    async def cancel(self, pid: str) -> bool:
+        run = self.current
+        if not run or run.pid != pid or run.status not in ("queued", "running"):
+            return False
+        run.status = "cancelled"
+        if run.proc and run.proc.returncode is None:
+            run.proc.terminate()
+        return True
+
+    # ---- the run
+
+    def _args(self, run: Run) -> list[str]:
+        task = self._task(run)
+        return ["claude", "-p", task, "--output-format", "stream-json", "--verbose",
+                "--permission-mode", "acceptEdits",
+                "--tools", "Read", "Edit", "Write", "Glob", "Grep", "Bash",
+                "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep", "Bash(vfx-sdk *)"] + (["--model", MODEL] if MODEL else [])
+
+    def _task(self, run: Run) -> str:
+        f = "effects/%s/effect.c" % run.pid
+        return ("Write or change the effect `%s` (its C source is %s, its knobs are the params block in that file).\n"
+                "Build it with: vfx-sdk build %s --json  (read the errors in the JSON and fix them until ok is true).\n"
+                "Request from the person: %s") % (run.pid, f, run.pid, run.prompt or "make the effect described in the file header")
+
+    def _env(self) -> dict:
+        env = dict(os.environ)
+        env["CLAUDE_CONFIG_DIR"] = str(AI_CONFIG)
+        here = Path(sys.executable).parent
+        env["PATH"] = os.pathsep.join([str(here), str(here / "Scripts"), env.get("PATH", "")])
+        return env
+
+    async def _execute(self, run: Run):
+        run.status = "running"
+        await run.emit({"t": "start", "run": run.id, "menu": "", "prompt": run.prompt, "followup": run.followup, "resumed": False})
+        await run.emit({"t": "init", "model": MODEL or "conta padrão"})
+        names: dict[str, str] = {}
+        cmds: dict[str, str] = {}
+        try:
+            run.proc = await asyncio.create_subprocess_exec(
+                *self._args(run), cwd=str(WORKSPACE), env=self._env(),
+                stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            err_task = asyncio.create_task(run.proc.stderr.read())
+            async for raw in run.proc.stdout:
+                line = raw.decode("utf-8", "replace").strip()
+                if line:
+                    await self._line(run, line, names, cmds)
+            code = await run.proc.wait()
+            err = (await err_task).decode("utf-8", "replace").strip()
+            if run.status == "cancelled":
+                await run.emit({"t": "end", "status": "cancelled", "message": "cancelado"})
+                return
+            if code:
+                run.status = "failed"
+                run.message = err.splitlines()[-1] if err else "o assistente terminou com erro (%d)" % code
+            else:
+                run.status = "done"
+            await run.emit({"t": "result"})
+            await self._finish(run)
+        except OSError as e:
+            run.status, run.message = "failed", "could not start the assistant: %s" % e
+        finally:
+            run.proc = None
+            if self.current is run and run.status not in ("queued", "running"):
+                self.current = None
+            await run.emit({"t": "end", "status": run.status, "message": run.message})
+
+    async def _line(self, run: Run, line: str, names: dict, cmds: dict):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return
+        kind = d.get("type")
+        if kind == "assistant":
+            for b in (d.get("message") or {}).get("content") or []:
+                if b.get("type") == "text" and b.get("text"):
+                    run.said.append(b["text"])
+                    await run.emit({"t": "text", "delta": b["text"]})
+                elif b.get("type") == "tool_use":
+                    await self._tool_use(run, b, names, cmds)
+        elif kind == "user":
+            for b in (d.get("message") or {}).get("content") or []:
+                if b.get("type") == "tool_result":
+                    await self._tool_result(run, b, names, cmds)
+
+    async def _tool_use(self, run: Run, b: dict, names: dict, cmds: dict):
+        tid, name, inp = b.get("id", ""), b.get("name", ""), b.get("input") or {}
+        names[tid] = name
+        cmds[tid] = str(inp.get("command") or "")
+        await run.emit({"t": "tool_start", "id": tid, "name": name})
+        f = str(inp.get("file_path") or inp.get("path") or "")
+        f = Path(f).name if f else ""
+        cmd = str(inp.get("command") or "")
+        if name in ("Write", "Edit") and f:
+            text = inp.get("content") if name == "Write" else inp.get("new_string", "")
+            await run.emit({"t": "code_start", "file": f, "mode": "write" if name == "Write" else "edit"})
+            if text:
+                await run.emit({"t": "code", "delta": str(text)})
+            await run.emit({"t": "tool_call", "id": tid, "name": name, "file": f,
+                            "lines": str(text or "").count("\n") + 1 if text else None})
+        else:
+            await run.emit({"t": "tool_call", "id": tid, "name": name, "file": f or None, "command": cmd or None})
+
+    async def _tool_result(self, run: Run, b: dict, names: dict, cmds: dict):
+        tid = b.get("tool_use_id", "")
+        name = names.get(tid, "")
+        ok = not b.get("is_error")
+        await run.emit({"t": "tool_result", "id": tid, "name": name, "ok": ok})
+        content = b.get("content")
+        text = content if isinstance(content, str) else "\n".join(c.get("text", "") for c in (content or []) if isinstance(c, dict))
+        cmd = cmds.get(tid, "")
+        if name == "Bash" and "vfx-sdk" in cmd and any(w in cmd for w in (" build", " check", " test")):
+            data = _sdk_answer(text or "")
+            if data is not None:
+                stage = "build" if " build" in cmd else "check" if " check" in cmd else "test"
+                rep = (projects.report_from_build(run.pid, data) if stage == "build"
+                       else projects.report_from_check(run.pid, data, stage))
+                run.builds += 1
+                run.last_report = rep
+                await run.emit({"t": "build", "n": run.builds, "ok": bool(rep["ok"]), "stage": stage,
+                                "errors": rep.get("errors", []), "diagnostics": rep.get("diagnostics", []),
+                                "cost": None, "usage": None, "sound": None})
+
+    async def _finish(self, run: Run):
+        d = projects.folder(run.pid)
+        m = projects._read_manifest(d)
+        src = (d / (m.get("sources") or ["effect.c"])[0]).read_text(encoding="utf-8")
+        await run.emit({"t": "file", "file": "effect.c", "source": src})
+        await run.emit({"t": "file", "file": "manifest.json", "source": (d / "manifest.json").read_text(encoding="utf-8")})
+        last = next((e for e in reversed(run.events) if e["t"] == "build"), None)
+        await run.emit({"t": "final", "ok": run.status == "done" and bool(last and last.get("ok")),
+                        "name": m.get("title") or run.pid, "knobs": [p["name"] for p in params.read(src)],
+                        "summary": (run.said[-1].strip()[:600] if run.said else None), "errors": (last or {}).get("errors", []),
+                        "seconds": round(time.time() - run.created, 1), "stage": (last or {}).get("stage")})
+        if run.last_report:
+            projects.save_report(run.pid, run.last_report)
+
+
+def _sdk_answer(text: str):
+    """the JSON the SDK printed in the tool output (it runs with --json)"""
+    start = text.find("{")
+    while start != -1:
+        try:
+            data, _ = json.JSONDecoder().raw_decode(text[start:])
+            if isinstance(data, dict) and "ok" in data:
+                return data
+        except ValueError:
+            pass
+        start = text.find("{", start + 1)
+    return None
+
+
+ASSISTANT = Assistant()

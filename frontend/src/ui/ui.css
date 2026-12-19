@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Equivalente escopado do preflight do Tailwind: o resto do app não usa Tailwind e não pode ser afetado.
+   Tudo com :where() = especificidade zero: só vence o estilo padrão do navegador, nunca uma classe
+   (do Tailwind ou do index.css, que ainda estiliza Player, Gravador e o feed da IA). */
+@layer base {
+  :where(.mk) *, :where(.mk) ::before, :where(.mk) ::after { border-width: 0; border-style: solid; border-color: #e5e7eb; }
+  :where(.mk) { line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  :where(.mk) :where(h1, h2, h3, h4, p, figure) { margin: 0; }
+  :where(.mk) :where(h1, h2, h3, h4) { font-size: inherit; font-weight: inherit; }
+  :where(.mk) :where(a) { color: inherit; text-decoration: inherit; }
+  :where(.mk) :where(button, input, select, textarea) {
+    font: inherit; letter-spacing: inherit; color: inherit; margin: 0; padding: 0;
+  }
+  :where(.mk) :where(button) { background: transparent; cursor: pointer; text-transform: none; }
+  :where(.mk) :where(button:disabled) { cursor: default; }
+  :where(.mk) :where(input, textarea)::placeholder { color: #6b7280; opacity: 1; }
+  :where(.mk) :where(textarea) { resize: vertical; }
+  /* o index.css dá borda e padding a td/th: aqui as tabelas seguem só as classes do design */
+  .mk :where(table) { border-collapse: collapse; width: auto; font-size: inherit; text-indent: 0; }
+  .mk :where(td, th) { padding: 0; border-bottom: 0; text-align: inherit; }
+}
+
+/* Paleta do design nas variáveis que o CSS antigo usa (Player, Gravador, feed da IA, canvas): sem isso eles
+   seguiriam o tema claro/escuro do sistema e destoariam do resto. */
+.mk {
+  --bg: #0B0F17; --card: #111827; --fg: #F3F4F6; --muted: #9CA3AF; --line: #374151;
+  --accent: #60A5FA; --btn: #3B82F6; --ok: #10B981; --warn: #F59E0B; --err: #EF4444; --track: #1F2937;
+  color-scheme: dark;
+}
+.mk .aipanel, .mk .genover { --accent: #8B5CF6; --btn: #8B5CF6; }   /* a IA é roxa (tertiary) no design */
+
+/* o design usa `appearance-none` nos sliders, o que esconde o polegar no Chrome: devolve um, na cor do tema */
+.mk input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: #60a5fa; border: 0; }
+.mk input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 9999px; background: #60a5fa; border: 0; }
+/* sliders de knob do editor: polegar ciano com brilho, como no Stitch */
+.mk input[type='range'].knob-range::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 9999px; background: #38BDF8; border: 2px solid #0B0F17; box-shadow: 0 0 8px rgba(56,189,248,.6); cursor: pointer; }
+.mk input[type='range'].knob-range::-moz-range-thumb { height: 18px; width: 18px; border-radius: 9999px; background: #38BDF8; border: 2px solid #0B0F17; cursor: pointer; }
+
+/* componentes antigos reaproveitados no editor, no visual novo */
+.mk .btn { background: var(--btn); border-radius: 6px; font-weight: 600; transition: background-color .1s; }
+.mk .btn:hover:not(:disabled) { filter: brightness(1.12); }
+.mk .btn.danger, .mk .btn.rec { background: var(--err); }
+.mk .in { background: #1F2937; border-color: #374151; border-radius: 6px; color: #fff; }
+.mk .in:focus { outline: none; border-color: var(--accent); }
+.mk .link { color: var(--accent); }
+.mk .link.danger { color: var(--err); }
+.mk .ab { border-color: #374151; background: #1F2937; padding: 2px; border-radius: 6px; gap: 2px; }
+.mk .ab button { background: transparent; color: #9CA3AF; border-radius: 4px; font-size: 12px; font-family: 'JetBrains Mono', monospace; }
+.mk .ab button:hover:not(:disabled):not(.sel) { color: #fff; }
+.mk .ab button.sel { background: #60A5FA; color: #0B0F17; font-weight: 700; }
+.mk .player { border: 0; padding: 0; background: transparent; }
+.mk canvas.wave { background: #05080e; border: 1px solid #374151; }
+.mk .recorder { border-color: #374151; background: #111827; }
+.mk .chip { background: #1F2937; border-color: #374151; }
+.mk .gsay, .mk .gprompt, .mk pre.log { background: #1F2937; }
+.mk .gresult, .mk .gbuild { border-color: #374151; }
+
+/* os gráficos do preview, empilhados, cada um com uma legenda curta */
+.mk .player { gap: 10px; }
+.mk .chart { display: grid; gap: 4px; }
+.mk .chart .cap { font: 500 11px/1 'JetBrains Mono', monospace; color: #9CA3AF; }
+.mk .chart.zoomed canvas.wave, .mk .chart.zoomed canvas.wave.spec { height: 55vh; }
+.mk select.tipsel { font: 400 11px/1.2 'JetBrains Mono', monospace; color: #9CA3AF; background-color: #0b0f17; border: 1px solid #374151; border-radius: 6px; padding: 4px 6px; min-width: 0; max-width: 55%; cursor: pointer; }
+.mk select.tipsel:hover:not(:disabled) { border-color: #60a5fa; color: #E5E7EB; }
+.mk select.tipsel option { font-size: 12px; background: #111827; color: #E5E7EB; }
+/* botões legados (Pedir ajuste, Ouvir na aba Teste, Processar…) no tamanho do restante da interface */
+.mk .btn, .mk .card .row.between .btn { font-size: 12px; font-weight: 600; padding: 6px 12px; height: auto; border-radius: 6px; }
+.mk .btn.small { padding: 4px 10px; font-size: 11px; }

@@ -1,0 +1,259 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import '../ui/ui.css'
+import { ApiError, api, type FieldError, type Manifest, type Project as P, type Report, type Sdk } from '../api'
+import { AiPanel } from '../components/AiPanel'
+import { title as aiTitle } from '../components/AiFeed'
+import { CEditor } from '../components/CEditor'
+import { initial as aiInitial, terminal, useAiStream } from '../aiStream'
+import { useFeature } from '../auth'
+import { AppHeader, DeviceBadge, StudioNav } from '../ui/AppHeader'
+import { Shell } from '../ui/Shell'
+import { GenOverlay } from './GenOverlay'
+import { ParamsPanel } from './ParamsPanel'
+import { BuildDetails, hasDetails, StatusBar } from './StatusBar'
+import { PublishPanel } from './PublishPanel'
+import { TestPanel } from './TestPanel'
+import { CodeActions, NameField, SaveState, type SaveStatus } from './TopBar'
+
+type Tab = 'params' | 'ai' | 'publish'
+type Mode = 'code' | 'test'   // what the left area shows: the C code or the audio test
+const TABS: [Tab, string, string][] = [['ai', 'Assistente de IA', 'auto_awesome'], ['params', 'Parâmetros', 'tune'], ['publish', 'Publicação', 'storefront']]
+
+// Tela do editor (#/p/<id>): código C à esquerda, abas à direita, estado do build no rodapé.
+export function Editor({ id, back }: { id: string; back: () => void }) {
+  const [p, setP] = useState<P | null>(null)
+  const [sdk, setSdk] = useState<Sdk | null>(null)
+  const [source, setSource] = useState('')
+  const [manifest, setManifest] = useState<Manifest | null>(null)
+  const [dirty, setDirty] = useState({ source: false, manifest: false })
+  const [status, setStatus] = useState<SaveStatus>('saved')
+  const [errs, setErrs] = useState<FieldError[]>([])
+  const [report, setReport] = useState<Report | null>(null)
+  const [building, setBuilding] = useState(false)
+  const [details, setDetails] = useState(false)
+  const [cursor, setCursor] = useState<[number, number]>([1, 1])
+  const [tab, setTab] = useState<Tab>('params')
+  const [mode, setMode] = useState<Mode>('code')
+  const [err, setErr] = useState('')
+  const live = useRef({ source, manifest, dirty })
+  const locked = useRef(false)                          // IA escrevendo ou projeto sendo relido: o editor não é do usuário
+  live.current = { source, manifest, dirty }
+
+  // ---- AI assistant: one run at a time, followed over SSE; the editor is read-only while it writes
+  const canAi = useFeature('ai')
+  const [aiOn, setAiOn] = useState(false)
+  const [aiNonce, setAiNonce] = useState(0)
+  const [expect, setExpect] = useState<string | null>(null)
+  const [available, setAvailable] = useState(true)
+  const [cancelling, setCancelling] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const ai = useAiStream(id, aiOn, aiNonce)
+  const mine = expect !== null && ai.runId === expect
+  const waiting = expect !== null && !(mine && terminal(ai.status))
+  const aiActive = waiting || ai.status === 'running' || ai.status === 'queued'
+  const view = expect !== null && !mine ? aiInitial : ai
+
+  useEffect(() => {
+    api.project(id).then(x => {
+      setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
+    }).catch(e => setErr(e.message))
+    api.sdk().then(setSdk).catch(() => undefined)
+  }, [id])
+
+  // the AI writes into the code: bring it into view
+  useEffect(() => { if (aiActive) setMode('code') }, [aiActive])
+  useEffect(() => { setDetails(!!report && !report.ok && hasDetails(report)) }, [report])
+
+  // on open: start the pending request, attach to a live run, or replay the last one
+  const booted = useRef(false)
+  useEffect(() => {
+    if (!p || booted.current) return
+    booted.current = true
+    if (!p.ai || !canAi) return
+    ;(async () => {
+      try {
+        const st = await api.aiState(id)
+        setAvailable(st.available)
+        if (st.running && st.run) { setExpect(st.run); setTab('ai'); setAiOn(true); return }
+        if (st.ai?.status === 'pending') {
+          setTab('ai')
+          if (!st.available) return
+          const r = await api.aiRun(id)
+          setExpect(r.run); setAiOn(true)
+          return
+        }
+        setAiOn(true)
+      } catch (e) { setErr((e as Error).message) }
+    })()
+  }, [p, id, canAi])
+
+  // our run ended: the server changed effect.c / manifest.json, take them
+  useEffect(() => {
+    if (expect === null || !mine || !terminal(ai.status)) return
+    setExpect(null); setCancelling(false); setSyncing(true)
+    api.project(id).then(x => {
+      setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
+      setDirty({ source: false, manifest: false }); setStatus('saved'); setErrs([])
+    }).catch(e => setErr(e.message)).finally(() => setSyncing(false))
+  }, [ai.status, mine, expect, id])
+
+  const save = useCallback(async (): Promise<boolean> => {
+    const { source, manifest, dirty } = live.current
+    if (!dirty.source && !dirty.manifest) return true
+    setStatus('saving')
+    try {
+      const x = await api.save(id, { source: dirty.source ? source : undefined, manifest: dirty.manifest ? manifest! : undefined })
+      setDirty(d => ({ source: d.source && live.current.source !== source, manifest: d.manifest && live.current.manifest !== manifest }))
+      setErrs([])
+      setP(x)
+      setStatus('saved')
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.fields.length) setErrs(e.fields)
+      else setErr((e as Error).message)
+      setStatus('error')
+      return false
+    }
+  }, [id])
+
+  // leaving by any link must not lose what is still waiting for the autosave
+  useEffect(() => () => { void save() }, [save])
+
+  // autosave
+  useEffect(() => {
+    if (!dirty.source && !dirty.manifest) return
+    setStatus('unsaved')
+    const t = setTimeout(save, 800)
+    return () => clearTimeout(t)
+  }, [source, manifest, dirty, save])
+
+  // Build e testar: verifica e compila pelo SDK; um build que passa leva à aba Teste
+  const build = useCallback(async () => {
+    if (building || aiActive) return
+    if (!(await save())) return
+    setBuilding(true); setErr('')
+    try {
+      const r = await api.build(id)
+      setReport(r)
+      setP(await api.project(id))
+      if (r.ok) setMode('test')
+    } catch (e) { setErr((e as Error).message) }
+    setBuilding(false)
+  }, [id, save, building, aiActive])
+
+  const askAi = useCallback(async (prompt: string) => {
+    setErr('')
+    if (!(await save())) throw new Error('save')
+    try {
+      const r = await api.aiRun(id, prompt)
+      setExpect(r.run); setAiOn(true); setAiNonce(n => n + 1); setTab('ai')
+      api.project(id).then(setP)
+    } catch (e) { setErr((e as Error).message); throw e }
+  }, [id, save])
+
+  const cancelAi = async () => {
+    setCancelling(true)
+    try { await api.aiCancel(id) } catch (e) { setErr((e as Error).message); setCancelling(false) }
+  }
+
+  const edit = (m: Manifest) => { setManifest(m); setDirty(d => ({ ...d, manifest: true })) }
+
+  if (err && !p) return (
+    <Shell fill><div className="p-6 flex flex-col gap-3 items-start">
+      <p className="text-sm font-code text-error">{err}</p>
+      <button type="button" onClick={back} className="text-xs font-code text-secondary hover:underline">voltar para os efeitos</button></div></Shell>)
+
+  if (!p || !manifest) return <Shell fill><p className="p-6 text-xs font-code text-on-surface-container-low">Carregando…</p></Shell>
+
+  // what the editor shows: the file as the AI types it (a full Write), else the last snapshot, else the project
+  const streaming = aiActive && view.code?.file === 'effect.c' && view.code.mode === 'write' && view.code.live
+  locked.current = aiActive || syncing
+  const shownCode = !aiActive && !syncing ? source : streaming ? view.code!.text : (view.files['effect.c'] ?? source)
+
+  return (
+    <Shell fill>
+      <AppHeader icon="tune" badge="EDITOR" subtitle={canAi ? 'Editor de Efeitos em C & Assistente de IA' : 'Editor de Efeitos em C'}
+        center={<div className="flex items-center gap-3 min-w-0">
+          <NameField value={manifest.name} max={sdk?.limits.names.effect} errs={errs} onChange={name => edit({ ...manifest, name })} />
+        </div>}>
+        <DeviceBadge text={sdk ? 'ToneFX VFX SDK' : 'SDK'} />
+        <StudioNav active="studio" extras={false} />
+      </AppHeader>
+      {err && <p className="px-4 py-1.5 text-xs font-code text-error bg-error/10 border-b border-error/30">{err}</p>}
+
+      <div role="main" className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
+        {/* código C */}
+        <section className="flex-1 flex flex-col border-r border-outline bg-[#070a0f] min-w-0 min-h-[60vh] lg:min-h-0">
+          <div className="min-h-11 py-1 bg-surface-container-low border-b border-outline px-3 flex items-center justify-between gap-3 text-label-sm font-code text-on-surface-container-low select-none shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div role="tablist" aria-label="Modo" className="flex bg-surface-container p-0.5 rounded border border-outline">
+                {([['code', 'code', 'effect.c'], ['test', 'graphic_eq', 'Teste']] as [Mode, string, string][]).map(([m, icon, label]) => (
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+                    title={m === 'code' ? 'Código C do efeito' : 'Ouvir o efeito sobre um trecho de guitarra'}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors duration-100 ${mode === m ? 'bg-surface-container-high text-white font-medium' : 'text-on-surface-container-low hover:text-white'}`}>
+                    <span className={`material-symbols-outlined text-sm ${mode === m ? 'text-secondary' : ''}`}>{icon}</span>{label}</button>))}
+              </div>
+              <SaveState status={status} aiActive={aiActive} onOpenAi={() => setTab('ai')} />
+            </div>
+            <div className="flex items-center gap-4 text-xs shrink-0">
+              {mode === 'code' && <>
+                <span>Ln {cursor[0]}, Col {cursor[1]}</span>
+                <span className="hidden sm:inline">UTF-8</span>
+              </>}
+              <CodeActions aiActive={aiActive} building={building} onBuild={build} onPublish={() => setTab('publish')} />
+            </div>
+          </div>
+
+          {/* o Monaco usa height:100%, que dentro de um item flex pode virar 0: ancora com absolute */}
+          <div className={`relative flex-1 min-h-[50vh] lg:min-h-0 ${mode === 'code' ? '' : 'hidden'}`}>
+            <div className="absolute inset-0">
+              <CEditor value={shownCode} sdk={sdk} diagnostics={aiActive ? [] : report?.diagnostics ?? []}
+                readOnly={aiActive || syncing} follow={streaming} onCursor={(l, c) => setCursor([l, c])}
+                onChange={v => { if (locked.current) return; setSource(v); setDirty(d => ({ ...d, source: true })) }}
+                onSave={save} onBuild={build} />
+            </div>
+            {aiActive && <GenOverlay phase={view.phase} stage={view.stage} label={`FX · ${manifest.name}`} title={aiTitle(view)}
+              startedAt={view.startedAt} onCancel={cancelAi} cancelling={cancelling} />}
+          </div>
+          {/* o teste de áudio: mesma área do código, escolhida no seletor acima; fica montado para não perder o estado */}
+          <div className={`flex-1 min-h-0 overflow-y-auto p-4 bg-surface-container-low ${mode === 'test' ? '' : 'hidden'}`}>
+            <fieldset className="plain" disabled={aiActive}>
+              <TestPanel pid={id} manifest={manifest} sdk={sdk} beforeRender={save}
+                onBuild={r => { setReport(r); api.project(id).then(setP) }} />
+            </fieldset>
+          </div>
+          {details && report && !building && <BuildDetails r={report} onJump={() => setMode('code')} />}
+        </section>
+
+        {/* abas */}
+        <section className="w-full lg:w-[500px] flex flex-col bg-surface-container-low shrink-0 min-h-0">
+          <nav className="flex border-b border-outline bg-surface-container px-2 pt-1 gap-1 overflow-x-auto shrink-0" role="tablist">
+            {TABS.filter(([k]) => k !== 'ai' || canAi).map(([k, label, icon]) => {
+              const on = tab === k
+              return (
+                <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)}
+                  className={`flex items-center gap-1.5 px-3 py-2 text-label-sm font-label rounded-t border-b-2 whitespace-nowrap transition-colors duration-100 ${on ? 'border-primary text-secondary bg-surface-container-high/40 font-semibold' : 'border-transparent text-on-surface-container-low hover:text-white'}`}>
+                  <span className={`material-symbols-outlined text-base ${k === 'ai' && !on ? 'text-tertiary' : ''}`}>{icon}</span>
+                  <span>{label}</span>
+                  {k === 'params' && errs.some(e => e.field.startsWith('params')) && <span className="w-1.5 h-1.5 rounded-full bg-error"></span>}
+                  {k === 'ai' && aiActive && <i className="spin" />}
+                </button>)
+            })}
+          </nav>
+
+          <div className={`flex-1 min-h-0 ${tab === 'ai' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto p-4'}`}>
+            {tab === 'params' && (
+              <fieldset className="plain" disabled={aiActive}>
+                <ParamsPanel m={manifest} errs={errs} set={edit} sdk={sdk} />
+              </fieldset>)}
+            {tab === 'ai' && <AiPanel p={p} s={view} active={aiActive} cancelling={cancelling} available={available}
+              onAsk={askAi} onCancel={cancelAi} goTab={() => setMode('test')} />}
+            {tab === 'publish' && <PublishPanel pid={id} manifest={manifest} report={report} dirty={dirty.source || dirty.manifest} save={save} />}
+          </div>
+        </section>
+      </div>
+
+      <StatusBar r={report} building={building} open={details} onToggle={() => setDetails(d => !d)} />
+    </Shell>
+  )
+}

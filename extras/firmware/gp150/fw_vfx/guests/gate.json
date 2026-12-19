@@ -1,0 +1,36 @@
+{
+  "name": "Gate",
+  "category": "Gate",
+  "menu": "NR",
+  "id": "0x0f010501",
+  "cost": "auto",
+  "sources": [
+    "gate.c"
+  ],
+  "params": [
+    {
+      "name": "Thresh",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "f3": 21
+    },
+    {
+      "name": "Decay",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 30,
+      "f3": 21
+    },
+    {
+      "name": "Depth",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "f3": 21
+    }
+  ]
+}

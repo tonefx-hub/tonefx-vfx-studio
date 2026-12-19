@@ -1,0 +1,36 @@
+{
+  "name": "Verb",
+  "category": "Reverb",
+  "menu": "RVB",
+  "id": "0x0f010a01",
+  "cost": "auto",
+  "sources": [
+    "verb.c"
+  ],
+  "params": [
+    {
+      "name": "Mix",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 30,
+      "f3": 21
+    },
+    {
+      "name": "Decay",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Damp",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "f3": 21
+    }
+  ]
+}

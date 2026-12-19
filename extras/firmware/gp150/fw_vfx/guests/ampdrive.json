@@ -1,0 +1,44 @@
+{
+  "name": "Amp Drive",
+  "category": "Amp",
+  "menu": "AMP",
+  "id": "0x0f010401",
+  "cost": "auto",
+  "sources": [
+    "ampdrive.c"
+  ],
+  "params": [
+    {
+      "name": "Gain",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Bass",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Treble",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Level",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    }
+  ]
+}

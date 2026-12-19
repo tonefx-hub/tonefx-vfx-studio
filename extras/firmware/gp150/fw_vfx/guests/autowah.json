@@ -1,0 +1,44 @@
+{
+  "name": "Auto Wah",
+  "category": "Wah",
+  "menu": "WAH",
+  "id": "0x0f010101",
+  "cost": "auto",
+  "sources": [
+    "autowah.c"
+  ],
+  "params": [
+    {
+      "name": "Freq",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "f3": 21
+    },
+    {
+      "name": "Rate",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Q",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "f3": 21
+    },
+    {
+      "name": "Mix",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "f3": 21
+    }
+  ]
+}

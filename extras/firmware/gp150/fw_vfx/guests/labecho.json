@@ -1,0 +1,52 @@
+{
+  "name": "Lab Echo",
+  "category": "Delay",
+  "menu": "DLY",
+  "id": "0x0f010901",
+  "sources": [
+    "../../../../examples/fx/labecho/labecho.c"
+  ],
+  "cost": "auto",
+  "params": [
+    {
+      "name": "Mix",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 30,
+      "f3": 21
+    },
+    {
+      "name": "Time",
+      "min": 20,
+      "max": 2000,
+      "step": 1,
+      "default": 380,
+      "f3": 25
+    },
+    {
+      "name": "Feedback",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 40,
+      "f3": 21
+    },
+    {
+      "name": "Tone",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 60,
+      "f3": 21
+    },
+    {
+      "name": "Trail",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "f3": 21
+    }
+  ]
+}

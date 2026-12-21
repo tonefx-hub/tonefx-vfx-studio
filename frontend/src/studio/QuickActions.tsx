@@ -2,22 +2,30 @@ import { useState } from 'react'
 import { api } from '../api'
 import { useFeature } from '../auth'
 import { Panel } from '../ui/Shell'
+import { ClaudeLogin } from '../ui/ClaudeLogin'
 
 export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () => void }) {
   const ai = useFeature('ai')
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
+  const [loginOpen, setLoginOpen] = useState(false)
   const startAi = async () => {
     setChecking(true)
     setError('')
     try {
       await api.aiReady()
       onAi()
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) {
+      const message = (e as Error).message
+      if (message.includes('not signed in')) setLoginOpen(true)
+      else setError(message)
+    }
     finally { setChecking(false) }
   }
   return (
     <Panel className="flex flex-col justify-between">
+      {loginOpen && <ClaudeLogin onClose={() => setLoginOpen(false)}
+        onReady={() => { setLoginOpen(false); onAi() }} />}
       <div>
         <div className="flex items-center gap-2 mb-2">
           <span className="material-symbols-outlined text-2xl text-warning">bolt</span>

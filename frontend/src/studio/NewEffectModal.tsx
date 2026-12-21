@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, kb, type Pedal, type PedalBlock, type Template } from '../api'
 import { Modal } from '../ui/Modal'
 import { ideasFor } from '../ideas'
+import { ClaudeLogin } from '../ui/ClaudeLogin'
 
 // escala log (as janelas vão de 512 B a 4 MB), igual ao card de slot de antes
 function SlotBar({ name, size, max, on }: { name: string; size: number; max: number; on: boolean }) {
@@ -40,6 +41,7 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
   const [title, setTitle] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
   useEffect(() => {
     api.pedals().then(setPedals).catch(e => setErr(e.message))
     api.templates().then(setTpls).catch(e => setErr(e.message))
@@ -53,7 +55,11 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
       await api.aiReady()
       setUseAi(true)
       setStep(4)
-    } catch (e) { setErr((e as Error).message) }
+    } catch (e) {
+      const message = (e as Error).message
+      if (message.includes('not signed in')) setLoginOpen(true)
+      else setErr(message)
+    }
     finally { setBusy(false) }
   }
 
@@ -88,7 +94,9 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
   )
 
   return (
-    <Modal label="Novo efeito" onClose={onClose} width="max-w-4xl">
+    <Modal label="Novo efeito" onClose={() => { if (!loginOpen) onClose() }} width="max-w-4xl">
+      {loginOpen && <ClaudeLogin onClose={() => setLoginOpen(false)}
+        onReady={() => { setLoginOpen(false); setUseAi(true); setStep(4) }} />}
       <div className="flex items-center justify-between border-b border-outline pb-4">
         <div>
           <h2 className="text-headline-md font-bold text-white">{heads[step][0]}</h2>

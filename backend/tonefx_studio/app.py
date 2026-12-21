@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, clips, login, params, pedals, projects, sdk
+from . import __version__, ai_login, clips, login, params, pedals, projects, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, WORKSPACE
 from .extras import LOADED, load_extras
@@ -364,6 +364,36 @@ def render_audio(pid: str, key: str):
 
 
 # ---- the assistant
+
+class AiLoginCode(BaseModel):
+    code: str
+
+
+@app.post("/api/ai/login/start")
+async def ai_login_start():
+    try:
+        return await ai_login.LOGIN.start()
+    except RuntimeError as e:
+        _fail(409, str(e))
+
+
+@app.get("/api/ai/login")
+def ai_login_state():
+    return ai_login.LOGIN.as_dict()
+
+
+@app.post("/api/ai/login/code")
+async def ai_login_code(body: AiLoginCode):
+    try:
+        return await ai_login.LOGIN.submit_code(body.code)
+    except RuntimeError as e:
+        _fail(409, str(e))
+
+
+@app.post("/api/ai/login/cancel")
+async def ai_login_cancel():
+    return await ai_login.LOGIN.cancel()
+
 
 @app.get("/api/ai/ready")
 def ai_ready():

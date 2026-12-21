@@ -128,6 +128,10 @@ export const api = {
   loginCancel: () => call<LoginState>('/api/marketplace/login/cancel', { method: 'POST' }),
   logout: () => call<unknown>('/api/marketplace/logout', { method: 'POST' }),
   aiReady: () => call<{ ready: boolean }>('/api/ai/ready'),
+  aiLogin: () => call<LoginState>('/api/ai/login/start', { method: 'POST' }),
+  aiLoginState: () => call<LoginState>('/api/ai/login'),
+  aiLoginCode: (code: string) => call<LoginState>('/api/ai/login/code', json('POST', { code })),
+  aiLoginCancel: () => call<LoginState>('/api/ai/login/cancel', { method: 'POST' }),
   aiState: (id: string) => call<AiState>(`/api/projects/${encodeURIComponent(id)}/ai`),
   aiRun: (id: string, prompt?: string) =>
     call<{ run: string; started: boolean }>(`/api/projects/${encodeURIComponent(id)}/ai/run`, json('POST', { prompt: prompt ?? null })),

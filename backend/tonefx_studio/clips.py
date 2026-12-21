@@ -159,7 +159,8 @@ def delete(rid: str) -> None:
 async def render(pid: str, recording: str, knobs: dict[str, float]) -> dict:
     d = projects.folder(pid)
     clip = recording[5:] if recording.startswith("clip-") and recording[5:] in BUILTIN else str(audio_path(recording))
-    args = ["preview", pid, "--clip", clip]
+    # o preview ouve o trecho inteiro (até o teto do SDK, 240 s): o efeito tem o mesmo tempo que o DRY
+    args = ["preview", pid, "--clip", clip, "--seconds", "240"]
     for k, v in knobs.items():
         if not re.match(r"^[A-Za-z_][A-Za-z0-9_ ]{0,40}$", k):
             raise ClipError("bad knob name %r" % k)

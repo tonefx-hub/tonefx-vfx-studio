@@ -45,6 +45,12 @@ class Assistant:
     def signed_in(self) -> bool:
         return bool(os.environ.get("ANTHROPIC_API_KEY")) or (AI_CONFIG / ".credentials.json").is_file()
 
+    def require_ready(self):
+        if not self.available():
+            raise RuntimeError("the Claude Code CLI (claude) is not installed: install it to use the assistant")
+        if not self.signed_in():
+            raise RuntimeError("the assistant is not signed in: run `claude` once, or set ANTHROPIC_API_KEY")
+
     def state(self, pid: str) -> dict:
         r = self.runs.get(pid)
         live = self.current is not None and self.current.pid == pid and self.current.status in ("queued", "running")
@@ -58,10 +64,7 @@ class Assistant:
     async def start(self, pid: str, prompt: str | None) -> Run:
         if self.current and self.current.status in ("queued", "running"):
             raise RuntimeError("the assistant is already writing an effect")
-        if not self.available():
-            raise RuntimeError("the Claude Code CLI (claude) is not installed: install it to use the assistant")
-        if not self.signed_in():
-            raise RuntimeError("the assistant is not signed in: run `claude` once, or set ANTHROPIC_API_KEY")
+        self.require_ready()
         projects.folder(pid)
         self.seq += 1
         run = Run("r%d-%d" % (int(time.time()), self.seq), pid, (prompt or "").strip(), followup=pid in self.runs)

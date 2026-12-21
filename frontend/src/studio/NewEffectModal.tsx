@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react'
 import { api, kb, type Pedal, type PedalBlock, type Template } from '../api'
 import { Modal } from '../ui/Modal'
+import { ideasFor } from '../ideas'
 
 // escala log (as janelas vão de 512 B a 4 MB), igual ao card de slot de antes
 function SlotBar({ name, size, max, on }: { name: string; size: number; max: number; on: boolean }) {
   const w = size ? Math.max(4, 100 * Math.log2(1 + size) / Math.log2(1 + max)) : 0
   return (
-    <div className="grid grid-cols-[52px_1fr_62px] items-center gap-2 py-0.5">
+    <div className="grid grid-cols-[44px_1fr_48px] items-center gap-2 py-0.5">
       <span className="text-on-surface-container-low">{name}</span>
       <div className="h-1.5 bg-surface-container-high rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${on ? 'bg-secondary' : 'bg-primary'}`} style={{ width: `${w}%` }}></div>
       </div>
-      <span className="text-right text-white tabular-nums">{size ? kb(size) : '—'}</span>
+      <span className="text-right text-white tabular-nums whitespace-nowrap">{size ? kb(size) : '—'}</span>
     </div>
   )
 }
 
-const memoryOf = (b: PedalBlock) => Object.values(b.memory).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0)
+// as três janelas do slot, como no card de antes: Código, OCRAM (fast) e SDRAM (large)
+const windowsOf = (b: PedalBlock) => [b.code, b.memory.fast ?? 0, b.memory.large ?? 0]
 
 type Step = 1 | 2 | 3 | 4
 const label = 'text-label-md font-semibold text-white uppercase tracking-wider font-code'
@@ -42,7 +44,18 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
     api.pedals().then(setPedals).catch(e => setErr(e.message))
     api.templates().then(setTpls).catch(e => setErr(e.message))
   }, [])
-  const max = Math.max(1, ...(pedal?.blocks ?? []).map(memoryOf))
+  const max = Math.max(1, ...(pedal?.blocks ?? []).flatMap(windowsOf))
+
+  const chooseAi = async () => {
+    setErr('')
+    setBusy(true)
+    try {
+      await api.aiReady()
+      setUseAi(true)
+      setStep(4)
+    } catch (e) { setErr((e as Error).message) }
+    finally { setBusy(false) }
+  }
 
   const create = async () => {
     setErr('')
@@ -87,17 +100,17 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
       </div>
 
       {/* etapas: a 4ª só existe quando o ponto de partida é a IA */}
-      <ol className="flex items-center gap-2 font-code text-xs -my-2">
+      <ol className="flex items-center gap-1.5 sm:gap-2 font-code text-xs -my-2">
         {stepper.map(([n, name], i) => {
           const skipped = (n === 4 && !useAi) || (n === 3 && useAi && initialTemplate === 'ai')
           const now = n === step
           const done = n < step
           return (
             <li key={n} className={`flex items-center gap-2 ${skipped ? 'opacity-40' : ''}`}>
-              {i > 0 && <span className="w-6 h-px bg-outline"></span>}
+              {i > 0 && <span className="w-3 sm:w-6 h-px bg-outline"></span>}
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${now ? 'bg-primary text-white' : done ? 'bg-success/20 text-success border border-success/40' : 'bg-surface-container-high text-on-surface-container-low border border-outline'}`}>
                 {done ? <span className="material-symbols-outlined text-[13px]">check</span> : n}</span>
-              <span className={now ? 'text-white font-semibold' : 'text-on-surface-container-low'}>{name}</span>
+              <span className={now ? 'text-white font-semibold' : 'text-on-surface-container-low hidden sm:inline'}>{name}</span>
             </li>)
         })}
       </ol>
@@ -128,7 +141,7 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
         <>
           <div>
             <span className={`${label} block mb-3`}>2. Slot compatível com a {pedal.title}</span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 font-code text-xs">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 font-code text-xs">
               {pedal.blocks.map(b => {
                 const on = block?.block === b.block
                 return (
@@ -139,7 +152,9 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
                       <span>{b.menu}</span>
                       <span className={`font-normal text-xs ${on ? 'text-secondary' : 'text-on-surface-container-low'}`}>{b.block.toLowerCase()}</span>
                     </div>
-                    <SlotBar name="Memória" size={memoryOf(b)} max={max} on={on} />
+                    <SlotBar name="Código" size={b.code} max={max} on={on} />
+                    <SlotBar name="OCRAM" size={b.memory.fast ?? 0} max={max} on={on} />
+                    <SlotBar name="SDRAM" size={b.memory.large ?? 0} max={max} on={on} />
                   </button>
                 )
               })}
@@ -155,7 +170,7 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
           <div>
             <span className={`${label} block mb-3`}>3. Ponto de Partida</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button type="button" onClick={() => { setUseAi(true); setStep(4) }}
+              <button type="button" onClick={chooseAi} disabled={busy} aria-busy={busy}
                 className="p-3.5 text-left rounded-lg cursor-pointer transition-colors duration-100 flex flex-col justify-between bg-surface-container-low hover:bg-tertiary/10 border border-tertiary/40">
                 <div>
                   <div className="flex items-center gap-1.5 text-purple-300 font-bold text-body-md mb-1">
@@ -203,6 +218,12 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
               className="form-textarea w-full bg-surface-container-high border border-outline text-white text-xs font-code rounded p-2.5 focus:border-tertiary focus:outline-none" />
             <p className="text-[11px] font-code text-on-surface-container-low mt-2">
               A IA escreve para a {pedal?.title} no slot {block?.menu}.</p>
+            <p className="text-[11px] font-code text-on-surface-container-low mt-2">Sugestões para o slot {block?.menu}:</p>
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {block && ideasFor(block.menu).map(i => (
+                <button key={i} type="button" onClick={() => setPrompt(i)}
+                  className="px-2 py-0.5 rounded bg-surface-container-high hover:bg-tertiary/20 border border-outline text-[11px] font-code text-purple-300 text-left transition-colors duration-100">{i}</button>))}
+            </div>
           </div>
           <div className="border-t border-outline pt-4 flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

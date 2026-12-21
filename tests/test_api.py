@@ -18,6 +18,33 @@ def client():
     return TestClient(app, base_url="http://127.0.0.1:8160")
 
 
+@pytest.mark.parametrize("available,signed_in,message", [
+    (False, False, "not installed"),
+    (True, False, "not signed in"),
+    (True, True, None),
+])
+def test_ai_readiness_before_creation(client, monkeypatch, available, signed_in, message):
+    monkeypatch.setattr(ai.ASSISTANT, "available", lambda: available)
+    monkeypatch.setattr(ai.ASSISTANT, "signed_in", lambda: signed_in)
+    response = client.get("/api/ai/ready")
+    if message is None:
+        assert response.status_code == 200
+        assert response.json() == {"ready": True}
+        return
+    assert response.status_code == 409
+    assert message in response.json()["detail"]["message"]
+
+    async def unexpected_creation(*args, **kwargs):
+        pytest.fail("an unavailable assistant must not create a project")
+
+    monkeypatch.setattr("tonefx_studio.app.projects.create", unexpected_creation)
+    response = client.post("/api/projects", json={
+        "title": "AI without access", "template": "blank", "prompt": "A soft drive",
+    }, headers=MARK)
+    assert response.status_code == 409
+    assert message in response.json()["detail"]["message"]
+
+
 def wav(rate=48000, seconds=0.5):
     buf = io.BytesIO()
     t = np.arange(int(rate * seconds)) / rate

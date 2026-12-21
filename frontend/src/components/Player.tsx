@@ -20,6 +20,14 @@ function padTo(b: AudioBuffer, len: number): AudioBuffer {
   return out
 }
 
+// o DRY cortado no tamanho do efeito: o preview do SDK ouve só os primeiros 30 s, e os dois têm de ter o mesmo tempo
+function cropTo(b: AudioBuffer, len: number): AudioBuffer {
+  if (b.length <= len) return b
+  const out = actx().createBuffer(b.numberOfChannels, len, b.sampleRate)
+  for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(0, len), c)
+  return out
+}
+
 // ---- average spectrum (Hann, 2048-point FFT, power averaged over the whole clip), computed in the browser
 const N = 2048
 const HANN = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N))
@@ -264,7 +272,7 @@ export function Player({ dryUrl, dryPeaks, dryDur, wetUrl, wetPeaks, wetDur, onN
   const [err, setErr] = useState('')
   const [bufs, setBufs] = useState<{ dry?: AudioBuffer; wet?: AudioBuffer }>({})
   const s = useRef<{
-    dry?: AudioBuffer; wet?: AudioBuffer; nodes: AudioBufferSourceNode[]; gA?: GainNode; gB?: GainNode
+    dry?: AudioBuffer; dryFull?: AudioBuffer; wet?: AudioBuffer; nodes: AudioBufferSourceNode[]; gA?: GainNode; gB?: GainNode
     t0: number; off: number; playing: boolean; loop: boolean; mode: 'A' | 'B'; auto: boolean
   }>({ nodes: [], t0: 0, off: 0, playing: false, loop: true, mode: 'B', auto: false })
   s.current.loop = loop; s.current.mode = mode
@@ -313,11 +321,24 @@ export function Player({ dryUrl, dryPeaks, dryDur, wetUrl, wetPeaks, wetDur, onN
     c.gB?.gain.setTargetAtTime(b ? 1 : 0, t, 0.005)
   }
 
-  useEffect(() => { load(dryUrl).then(b => { s.current.dry = b; setBufs(x => ({ ...x, dry: b })); if (s.current.playing) startAt(now()) }).catch(e => setErr(e.message)) }, [dryUrl])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!wetUrl) { s.current.wet = undefined; setBufs(x => ({ ...x, wet: undefined })); return }
+    load(dryUrl).then(b => {
+      s.current.dryFull = b
+      const d = s.current.wet ? cropTo(b, s.current.wet.length) : b
+      s.current.dry = d; setBufs(x => ({ ...x, dry: d })); if (s.current.playing) startAt(now())
+    }).catch(e => setErr(e.message))
+  }, [dryUrl])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!wetUrl) {
+      s.current.wet = undefined
+      if (s.current.dryFull) s.current.dry = s.current.dryFull
+      setBufs(x => ({ ...x, wet: undefined, dry: s.current.dryFull ?? x.dry })); return
+    }
     load(wetUrl).then(b => {
-      s.current.wet = b; setBufs(x => ({ ...x, wet: b }))
+      s.current.wet = b
+      const d = s.current.dryFull ? cropTo(s.current.dryFull, b.length) : s.current.dry
+      if (d) s.current.dry = d
+      setBufs(x => ({ ...x, wet: b, dry: d ?? x.dry }))
       if (s.current.auto && s.current.dry) { s.current.auto = false; setMode('B'); s.current.mode = 'B'; startAt(0); setPlaying(true) }   // escolheu um trecho: toca o efeito
       else if (s.current.playing) startAt(now())
     }).catch(e => setErr(e.message))

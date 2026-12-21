@@ -206,6 +206,8 @@ async def new_project(body: NewProject):
             _fail(422, "choose the pedal first")
         if body.block not in {b["block"] for b in target["blocks"]}:
             _fail(422, "the %s has no slot %r" % (target["title"], body.block))
+    if body.prompt and body.prompt.strip():
+        ai_ready()
     try:
         p = await projects.create(body.title, body.template, pedal=body.pedal, block=body.block)
     except projects.BadRequest as e:
@@ -362,6 +364,15 @@ def render_audio(pid: str, key: str):
 
 
 # ---- the assistant
+
+@app.get("/api/ai/ready")
+def ai_ready():
+    try:
+        ASSISTANT.require_ready()
+    except RuntimeError as e:
+        _fail(409, str(e))
+    return {"ready": True}
+
 
 async def _start_ai(pid: str, prompt: str | None):
     try:

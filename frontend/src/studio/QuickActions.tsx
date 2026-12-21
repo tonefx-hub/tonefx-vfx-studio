@@ -1,8 +1,21 @@
+import { useState } from 'react'
+import { api } from '../api'
 import { useFeature } from '../auth'
 import { Panel } from '../ui/Shell'
 
 export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () => void }) {
   const ai = useFeature('ai')
+  const [checking, setChecking] = useState(false)
+  const [error, setError] = useState('')
+  const startAi = async () => {
+    setChecking(true)
+    setError('')
+    try {
+      await api.aiReady()
+      onAi()
+    } catch (e) { setError((e as Error).message) }
+    finally { setChecking(false) }
+  }
   return (
     <Panel className="flex flex-col justify-between">
       <div>
@@ -17,14 +30,15 @@ export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () 
       </div>
 
       <div className="space-y-2 font-label text-xs">
-        {ai && <button type="button" onClick={onAi}
+        {ai && <button type="button" onClick={startAi} disabled={checking} aria-busy={checking}
           className="w-full py-2.5 px-3 bg-tertiary/15 hover:bg-tertiary/25 text-purple-300 border border-tertiary/40 rounded-lg flex items-center justify-between font-semibold transition-colors">
           <span className="flex items-center gap-1.5">
             <span className="material-symbols-outlined text-base text-tertiary">auto_awesome</span>
-            <span>Descrever efeito em português</span>
+            <span>{checking ? 'Verificando acesso à IA…' : 'Crie usando Inteligência Artificial'}</span>
           </span>
           <span className="material-symbols-outlined text-sm">arrow_forward</span>
         </button>}
+        {error && <p role="alert" className="text-xs font-code text-error">{error}</p>}
         <button type="button" onClick={onBlank}
           className="w-full py-2.5 px-3 bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/40 rounded-lg flex items-center justify-between font-semibold transition-colors">
           <span className="flex items-center gap-1.5">

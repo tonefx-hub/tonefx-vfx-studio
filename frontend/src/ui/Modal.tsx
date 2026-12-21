@@ -10,9 +10,9 @@ export function Modal({ label, onClose, width = 'max-w-lg', children }: {
     return () => removeEventListener('keydown', on)
   }, [onClose])
   return (
-    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-0 sm:p-4"
       onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-label={label} className={`bg-surface-container border border-outline rounded-xl ${width} w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-6 shadow-2xl`}>
+      <div role="dialog" aria-label={label} className={`bg-surface-container border-outline sm:border sm:rounded-xl rounded-none ${width} w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 shadow-2xl`}>
         {children}
       </div>
     </div>

@@ -40,7 +40,7 @@ export type AiState = { ai: AiInfo | null; running: boolean; run: string | null;
 export type Project = ProjectSummary & { manifest: Manifest; source: string; report: Report | null; history: string[]; stale: boolean }
 export type Template = { id: string; title: string; description: string; menu: string | null; params: string[]; ai?: boolean }
 /** a pedal the SDK builds for (backend/tonefx_studio/pedals.py), with its slots */
-export type PedalBlock = { key: string; menu: string; block: string; memory: Record<string, number> }
+export type PedalBlock = { key: string; menu: string; block: string; memory: Record<string, number>; code: number }
 export type Pedal = { id: string; title: string; models: string[]; midi: string | null; max_knobs: number | null; max_bytes: number | null; blocks: PedalBlock[] }
 export type SdkSymbol = { name: string; kind: 'function' | 'macro'; signature: string; params: string[]; doc: string }
 export type Sdk = {
@@ -127,6 +127,7 @@ export const api = {
   loginState: () => call<LoginState>('/api/marketplace/login'),
   loginCancel: () => call<LoginState>('/api/marketplace/login/cancel', { method: 'POST' }),
   logout: () => call<unknown>('/api/marketplace/logout', { method: 'POST' }),
+  aiReady: () => call<{ ready: boolean }>('/api/ai/ready'),
   aiState: (id: string) => call<AiState>(`/api/projects/${encodeURIComponent(id)}/ai`),
   aiRun: (id: string, prompt?: string) =>
     call<{ run: string; started: boolean }>(`/api/projects/${encodeURIComponent(id)}/ai/run`, json('POST', { prompt: prompt ?? null })),

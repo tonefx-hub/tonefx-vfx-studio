@@ -23,7 +23,8 @@ def targets() -> dict:
             if key not in BLOCK_ENUM:
                 continue
             blocks.append({"key": key, "menu": b.get("menu", key.upper()), "block": BLOCK_ENUM[key],
-                           "memory": b.get("memory") or {}})
+                           "memory": b.get("memory") or {},
+                           "code": int(((b.get("link") or {}).get("code") or [0, 0])[1] or 0)})
         blocks.sort(key=lambda b: b["menu"])
         models = [f.get("model", "") for f in t.get("firmware", [])]
         out[t["id"]] = {

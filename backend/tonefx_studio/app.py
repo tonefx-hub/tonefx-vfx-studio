@@ -18,9 +18,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, login, params, pedals, projects, sdk
+from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, projects, sdk
 from .ai import ASSISTANT
-from .config import FRONTEND, WORKSPACE
+from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
 
 LOCAL = {"localhost", "127.0.0.1", "::1"}
@@ -79,7 +79,8 @@ class Guard(BaseHTTPMiddleware):
         return response
 
 
-app = FastAPI(title="ToneFX VFX Studio", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="ToneFX VFX Studio", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=mcp.lifespan)
 app.add_middleware(Guard)
 
 
@@ -365,6 +366,13 @@ def render_audio(pid: str, key: str):
 
 # ---- the assistant
 
+@app.get("/api/mcp/desktop-extension")
+def mcp_desktop_extension():
+    return Response(desktop_bundle.build(HOST, PORT), media_type="application/octet-stream", headers={
+        "Content-Disposition": 'attachment; filename="tonefx-studio.mcpb"',
+        "Cache-Control": "no-store",
+    })
+
 class AiLoginCode(BaseModel):
     code: str
 
@@ -488,6 +496,7 @@ def extras():
 
 
 load_extras(app)
+app.mount("/mcp", mcp.server.streamable_http_app())
 
 if (FRONTEND / "index.html").is_file():
     app.mount("/", StaticFiles(directory=str(FRONTEND), html=True), name="site")

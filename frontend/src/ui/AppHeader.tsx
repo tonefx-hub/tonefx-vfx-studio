@@ -1,6 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Account } from './Account'
 
+/** Alvo do efeito, conforme os metadados do SDK. */
+export function DeviceBadge({ text }: { text: string }) {
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code">
+      <span className="material-symbols-outlined text-sm text-secondary">memory</span>
+      <span className="text-white font-semibold">{text}</span>
+    </div>
+  )
+}
+
 /** Cabeçalho global: marca à esquerda, `center` opcional no meio e `children` (status, navegação, ações) à direita.
  *  `home`: para onde a marca leva (o estúdio, se não for dito).
  *  `overlay`: transparente sobre o conteúdo no topo da página; ganha o fundo ao rolar. */
@@ -53,15 +63,5 @@ export function StudioNav({ active, extras }: { active: 'studio' | 'extras'; ext
         <span>Extras</span>
       </a>}
     </nav>
-  )
-}
-
-/** Pílula informativa do cabeçalho (o editor mostra o SDK do alvo). */
-export function DeviceBadge({ text }: { text: string }) {
-  return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code">
-      <span className="material-symbols-outlined text-sm text-secondary">memory</span>
-      <span className="text-white font-semibold">{text}</span>
-    </div>
   )
 }

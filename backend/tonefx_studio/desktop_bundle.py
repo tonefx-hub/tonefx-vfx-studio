@@ -1,0 +1,71 @@
+"""Build a self-contained Claude Desktop MCP bundle for this Studio instance."""
+import io
+import json
+from importlib.resources import files
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from . import __version__
+
+
+def build(host: str, port: int) -> bytes:
+    address = "[::1]" if host in ("::", "::1") else "127.0.0.1"
+    url = f"http://{address}:{port}/mcp/"
+    manifest = {
+        "manifest_version": "0.3",
+        "name": "tonefx-studio",
+        "display_name": "ToneFX VFX Studio",
+        "version": __version__,
+        "description": "Crie, edite, compile e teste efeitos de guitarra no ToneFX VFX Studio local.",
+        "long_description": "Conecta o Claude Desktop ao Studio neste computador. Mantenha o Studio aberto durante o uso. A publicação dos efeitos é feita na interface do Studio.",
+        "author": {"name": "ToneFX", "url": "https://tonefx-hub.com"},
+        "homepage": "https://tonefx-hub.com",
+        "license": "MIT",
+        "server": {
+            "type": "node",
+            "entry_point": "server/connector.cjs",
+            "mcp_config": {
+                "command": "node",
+                "args": ["${__dirname}/server/connector.cjs"],
+                "env": {"TONEFX_STUDIO_URL": "${user_config.studio_url}"},
+            },
+        },
+        "tools_generated": True,
+        "compatibility": {"platforms": ["darwin", "win32", "linux"], "runtimes": {"node": ">=18.0.0"}},
+        "user_config": {
+            "studio_url": {
+                "type": "string", "title": "Endereço do Studio",
+                "description": "Use o endereço preenchido. Se mudar a porta do Studio, atualize este endereço.",
+                "default": url, "required": True,
+            },
+        },
+    }
+    result = io.BytesIO()
+    with ZipFile(result, "w", compression=ZIP_DEFLATED) as bundle:
+        bundle.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        bundle.writestr("server/connector.cjs", (files("tonefx_studio") / "desktop" / "connector.cjs").read_bytes())
+        bundle.writestr("README.md", f"""# ToneFX VFX Studio para Claude Desktop
+
+1. Abra tonefx-studio.mcpb no Claude Desktop e confirme a instalação.
+   Se o arquivo não abrir, use Configurações → Extensões → Instalar extensão.
+2. Mantenha o endereço preenchido ({url}) e ative a extensão.
+3. Deixe o Studio aberto no mesmo computador e inicie uma conversa no Claude.
+4. Peça: “Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.”
+
+Não é necessário instalar Node.js nem editar arquivos de configuração.
+Se a porta do Studio mudar, atualize o endereço nas configurações da extensão.
+""")
+    return result.getvalue()
+
+
+if __name__ == "__main__":
+    import argparse
+    from .config import HOST, PORT
+    parser = argparse.ArgumentParser(description="Create the Claude Desktop extension")
+    parser.add_argument("--host", default=HOST)
+    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--out", type=Path, default=Path("dist/tonefx-studio.mcpb"))
+    args = parser.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_bytes(build(args.host, args.port))
+    print(args.out.resolve())

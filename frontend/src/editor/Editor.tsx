@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../ui/ui.css'
-import { ApiError, api, type FieldError, type Manifest, type Project as P, type Report, type Sdk } from '../api'
+import { ApiError, api, type FieldError, type Manifest, type Project as P, type Pedal, type Report, type Sdk } from '../api'
 import { AiPanel } from '../components/AiPanel'
 import { title as aiTitle } from '../components/AiFeed'
 import { CEditor } from '../components/CEditor'
@@ -23,6 +23,7 @@ const TABS: [Tab, string, string][] = [['ai', 'Assistente de IA', 'auto_awesome'
 export function Editor({ id, back }: { id: string; back: () => void }) {
   const [p, setP] = useState<P | null>(null)
   const [sdk, setSdk] = useState<Sdk | null>(null)
+  const [pedals, setPedals] = useState<Pedal[]>([])
   const [source, setSource] = useState('')
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [dirty, setDirty] = useState({ source: false, manifest: false })
@@ -58,6 +59,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
       setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
     }).catch(e => setErr(e.message))
     api.sdk().then(setSdk).catch(() => undefined)
+    api.pedals().then(setPedals).catch(() => setPedals([]))
   }, [id])
 
   // the AI writes into the code: bring it into view
@@ -176,7 +178,12 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
         center={<div className="flex items-center gap-3 min-w-0">
           <NameField value={manifest.name} max={sdk?.limits.names.effect} errs={errs} onChange={name => edit({ ...manifest, name })} />
         </div>}>
-        <DeviceBadge text={sdk ? 'ToneFX VFX SDK' : 'SDK'} />
+        {pedals.filter(pedal => !p.pedals?.length || p.pedals.includes(pedal.id)).map(pedal => {
+          const cpu = pedal.cpu?.startsWith('cortex_')
+            ? `ARM Cortex-${pedal.cpu.slice(7).toUpperCase()}` : pedal.cpu
+          const details = [cpu, pedal.rate ? `${pedal.rate / 1000} kHz Estéreo` : null].filter(Boolean).join(' · ')
+          return <DeviceBadge key={pedal.id} text={`${pedal.title} SDK${details ? ` (${details})` : ''}`} />
+        })}
         <StudioNav active="studio" extras={false} />
       </AppHeader>
       {err && <p className="px-4 py-1.5 text-xs font-code text-error bg-error/10 border-b border-error/30">{err}</p>}

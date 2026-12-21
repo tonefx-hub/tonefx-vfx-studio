@@ -11,7 +11,7 @@ import { StudioHero } from './StudioHero'
 // A tela inicial (#/studio): a biblioteca de efeitos. O que é de um dispositivo (firmware, slots) fica nas Extras.
 export function Studio({ hasExtras, open }: { hasExtras: boolean; open: (id: string) => void }) {
   const [list, setList] = useState<ProjectSummary[] | null>(null)
-  const [creating, setCreating] = useState<'ai' | 'blank' | null>(null)
+  const [creating, setCreating] = useState(false)
   const [workspace, setWorkspace] = useState('')
   const [err, setErr] = useState('')
 
@@ -34,8 +34,8 @@ export function Studio({ hasExtras, open }: { hasExtras: boolean; open: (id: str
         {err && <p className="text-xs font-code text-error">{err}</p>}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2"><StudioHero workspace={workspace} /></div>
-          <QuickActions onAi={() => setCreating('ai')} onBlank={() => setCreating('blank')} />
+          <div className="lg:col-span-2"><StudioHero /></div>
+          <QuickActions workspace={workspace} onAi={() => setCreating(true)} />
         </div>
 
         <Panel className="flex flex-col gap-4">
@@ -48,6 +48,7 @@ export function Studio({ hasExtras, open }: { hasExtras: boolean; open: (id: str
                 </span>
               </h3>
               <p className="text-xs text-on-surface-container-low mt-0.5">Clique num efeito para abrir o editor: código, knobs, teste e publicação.</p>
+              {workspace && <p className="mt-3 text-[11px] font-code text-on-surface-container-low break-all">pasta: {workspace}</p>}
             </div>
           </div>
           {list
@@ -56,8 +57,8 @@ export function Studio({ hasExtras, open }: { hasExtras: boolean; open: (id: str
         </Panel>
       </Page>
 
-      {creating && <NewEffectModal initialTemplate={creating === 'ai' ? 'ai' : 'blank'}
-        onCreated={open} onClose={() => setCreating(null)} />}
+      {creating && <NewEffectModal initialTemplate="ai"
+        onCreated={open} onClose={() => setCreating(false)} />}
     </Shell>
   )
 }

@@ -14,6 +14,7 @@ dependencies = [
   "tonefx-vfx-sdk[emu,preview,pedal] @ git+https://github.com/ricardojlrufino/tonefx-vfx-effects-sdk@3040c83c28c7a72175563f57a1d32f12c9db9ba3",
   "fastapi>=0.110",
   "uvicorn[standard]>=0.29",
+  "mcp>=1.28,<2",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +26,9 @@ tonefx-studio = "tonefx_studio.__main__:main"
 [tool.setuptools]
 package-dir = { "" = "backend" }
 packages = ["tonefx_studio"]
+
+[tool.setuptools.package-data]
+tonefx_studio = ["desktop/*.cjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

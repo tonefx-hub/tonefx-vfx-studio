@@ -27,10 +27,14 @@ def targets() -> dict:
                            "code": int(((b.get("link") or {}).get("code") or [0, 0])[1] or 0)})
         blocks.sort(key=lambda b: b["menu"])
         models = [f.get("model", "") for f in t.get("firmware", [])]
+        cpu = next((flag.split("=", 1)[1].split("+", 1)[0]
+                    for flag in (t.get("cpu") or {}).get("flags", []) if flag.startswith("-mcpu=")), None)
         out[t["id"]] = {
             "id": t["id"],
             "title": " / ".join(m for m in models if m) or t["id"],
             "models": models,
+            "cpu": cpu,
+            "rate": (t.get("audio") or {}).get("rate"),
             "midi": (t.get("midi") or {}).get("port"),
             "max_knobs": (t.get("params") or {}).get("max"),
             "max_bytes": (t.get("container") or {}).get("max_bytes"),

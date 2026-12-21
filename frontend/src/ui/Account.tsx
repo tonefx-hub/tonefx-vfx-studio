@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Session } from '../api'
 
-/** Conta do marketplace (o login do SDK, `vfx-sdk login`): quem está entrado aparece; senão, o botão de entrar.
+/** Conta do marketplace: link para a conta no Hub após o login pelo SDK.
  *  A senha e o token ficam com o SDK; a tela só vê o nome e se pode publicar. */
 export function Account() {
   const [s, setS] = useState<Session | null>(null)
@@ -25,16 +25,12 @@ export function Account() {
     setBusy(false)
     refresh()
   }
-  const signOut = async () => { await api.logout(); refresh() }
-
   if (s?.signed_in) return (
-    <div className="flex items-center gap-2 text-xs font-code">
-      <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container-low border border-outline text-white">
-        <span className="material-symbols-outlined text-sm text-secondary">account_circle</span>{s.name ?? 'conta'}
-        {!s.publish && <span className="text-on-surface-container-low">· sem publicação</span>}
-      </span>
-      <button type="button" onClick={signOut} className="text-on-surface-container-low hover:text-white">sair</button>
-    </div>
+    <a href="https://tonefx-hub.com/#/account" target="_blank" rel="noopener noreferrer"
+      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-low border border-outline text-xs font-code text-secondary hover:bg-surface-container-high transition-colors">
+      <span className="material-symbols-outlined text-base" aria-hidden="true">account_circle</span>
+      Conta
+    </a>
   )
   return (
     <div className="flex items-center gap-2">

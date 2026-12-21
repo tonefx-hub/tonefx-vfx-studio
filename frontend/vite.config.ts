@@ -7,6 +7,9 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 4000 },
   server: {
     host: '127.0.0.1',
-    proxy: { '/api': { target: `http://127.0.0.1:${process.env.TONEFX_STUDIO_PORT ?? 8160}`, changeOrigin: false } },
+    proxy: {
+      '/api': { target: `http://127.0.0.1:${process.env.TONEFX_STUDIO_PORT ?? 8160}`, changeOrigin: false },
+      '/mcp': { target: `http://127.0.0.1:${process.env.TONEFX_STUDIO_PORT ?? 8160}`, changeOrigin: false },
+    },
   },
 })

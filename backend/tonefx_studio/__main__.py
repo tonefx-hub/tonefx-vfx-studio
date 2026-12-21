@@ -1,5 +1,6 @@
 """`tonefx-studio`: the studio on http://127.0.0.1:8160 (or --port / --host). It opens the page unless --no-open."""
 import argparse
+import os
 import webbrowser
 
 from . import __version__
@@ -7,8 +8,8 @@ from . import __version__
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tonefx-studio", description="ToneFX VFX Studio: write, build, hear and publish effects")
-    ap.add_argument("--host", default="127.0.0.1", help="default 127.0.0.1: the studio has no login, keep it on this computer")
-    ap.add_argument("--port", type=int, default=8160)
+    ap.add_argument("--host", default=os.environ.get("TONEFX_STUDIO_HOST", "127.0.0.1"), help="default 127.0.0.1: the studio has no login, keep it on this computer")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("TONEFX_STUDIO_PORT", "8160")))
     ap.add_argument("--workspace", help="the folder of effects (default: the studio's own, see config.py)")
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
     ap.add_argument("--lan", action="store_true",
@@ -16,12 +17,13 @@ def main(argv=None):
                          "can use your marketplace account and AI: share it only with yourself")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
-    import os
     import secrets
     import socket
     if a.workspace:                                  # before config is imported: it reads the environment once
         os.environ["TONEFX_STUDIO_WORKSPACE"] = os.path.abspath(a.workspace)
-    from .config import HOST, PORT, WORKSPACE
+    os.environ["TONEFX_STUDIO_HOST"] = "0.0.0.0" if a.lan else a.host
+    os.environ["TONEFX_STUDIO_PORT"] = str(a.port)
+    from .config import WORKSPACE
     import uvicorn
     url = "http://%s:%d" % ("localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host, a.port)
     if a.lan:

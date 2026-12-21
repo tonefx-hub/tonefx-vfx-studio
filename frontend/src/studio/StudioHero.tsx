@@ -1,7 +1,7 @@
 import { useFeature } from '../auth'
 import { Panel } from '../ui/Shell'
 
-export function StudioHero({ workspace }: { workspace: string }) {
+export function StudioHero() {
   const ai = useFeature('ai')
   return (
     <Panel className="flex flex-col justify-center">
@@ -27,7 +27,6 @@ export function StudioHero({ workspace }: { workspace: string }) {
               <p className="mt-2 text-xs text-on-surface-container-low leading-relaxed">{d}</p>
             </li>))}
         </ol>
-        {workspace && <p className="mt-3 text-[11px] font-code text-on-surface-container-low truncate">pasta: {workspace}</p>}
       </div>
     </Panel>
   )

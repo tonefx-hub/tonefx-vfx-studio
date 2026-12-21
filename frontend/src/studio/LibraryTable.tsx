@@ -16,7 +16,7 @@ export function LibraryTable({ list, open, remove }: {
 }) {
   if (!list.length) return (
     <div className="border border-outline rounded-lg bg-surface-container-low p-8 text-center text-xs font-code text-on-surface-container-low">
-      Nenhum efeito ainda. Crie o primeiro com “Escrever em C” ou “Crie usando Inteligência Artificial”.
+      Nenhum efeito ainda. Crie o primeiro com “Crie usando Inteligência Artificial” ou conecte seu agente via MCP.
     </div>
   )
   return (

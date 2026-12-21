@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+import { Modal } from './Modal'
+
+export function McpConnection({ workspace, onClose }: { workspace: string; onClose: () => void }) {
+  const [manual, setManual] = useState(false)
+  const [tab, setTab] = useState<'claude' | 'codex' | 'cursor' | 'vscode'>('claude')
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const [downloading, setDownloading] = useState(false)
+  const downloadUrl = useRef<string | null>(null)
+  useEffect(() => () => {
+    if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current)
+  }, [])
+  const url = `${location.origin}/mcp/`
+  const headers = { 'x-tonefx-studio': '1' }
+  const configs = {
+    claude: `claude mcp add --transport http tonefx-studio ${url} --header "x-tonefx-studio: 1"`,
+    codex: `[mcp_servers.tonefx-studio]\nurl = ${JSON.stringify(url)}\nhttp_headers = { "x-tonefx-studio" = "1" }\ntool_timeout_sec = 600`,
+    cursor: JSON.stringify({ mcpServers: { 'tonefx-studio': { url, headers } } }, null, 2),
+    vscode: JSON.stringify({ servers: { 'tonefx-studio': { type: 'http', url, headers } } }, null, 2),
+  }
+  const instructions = {
+    claude: 'Execute no terminal:',
+    codex: 'Adicione à configuração do Codex (~/.codex/config.toml) e reinicie a sessão:',
+    cursor: 'Adicione à configuração MCP do Cursor (.cursor/mcp.json):',
+    vscode: 'Adicione à configuração MCP do VS Code (.vscode/mcp.json):',
+  }
+  const copy = async () => {
+    setCopied(false); setError('')
+    try { await navigator.clipboard.writeText(configs[tab]); setCopied(true) }
+    catch { setError('Não foi possível copiar. Selecione e copie o texto abaixo.') }
+  }
+  const download = async () => {
+    setDownloading(true); setError('')
+    try {
+      const response = await fetch('/api/mcp/desktop-extension', { headers: { 'x-tonefx-studio': '1' } })
+      if (!response.ok) throw new Error(`O servidor respondeu HTTP ${response.status}. Atualize a página e tente novamente.`)
+      const blob = await response.blob()
+      const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
+      if (signature.join(',') !== '80,75,3,4') throw new Error('O servidor não retornou um pacote MCPB válido.')
+      if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current)
+      downloadUrl.current = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = downloadUrl.current
+      link.download = 'tonefx-studio.mcpb'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } catch (e) { setError(`Não foi possível baixar a extensão. ${(e as Error).message}`) }
+    finally { setDownloading(false) }
+  }
+  return (
+    <Modal label="Conectar agente de IA (MCP)" onClose={onClose} width="max-w-2xl">
+      <div>
+        <h2 className="text-headline-sm font-bold text-white">Conectar agente de IA (MCP)</h2>
+        <p className="text-sm text-on-surface-container-low mt-2">
+          Use seu agente para criar, editar, compilar e testar efeitos neste Studio.
+        </p>
+      </div>
+      <div className="space-y-3 rounded-lg border border-outline p-4 text-sm text-on-surface-container-low">
+        <h3 className="font-semibold text-white">Claude Desktop</h3>
+        <p>Baixe a extensão, abra o arquivo no Claude Desktop e confirme a instalação. O endereço do Studio já vem preenchido.</p>
+        <button type="button" onClick={download} disabled={downloading} aria-busy={downloading}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-white hover:bg-blue-600 disabled:opacity-50">
+          <span className="material-symbols-outlined text-base" aria-hidden="true">download</span>
+          {downloading ? 'Preparando download…' : 'Instalar no Claude Desktop'}
+        </button>
+        <p className="text-xs">Mantenha o Studio aberto no mesmo computador enquanto usa a extensão.</p>
+      </div>
+      {error && <p role="alert" className="text-xs text-error">{error}</p>}
+      <div className="space-y-3 text-sm text-on-surface-container-low">
+        <h3 className="font-semibold text-white">Agentes de terminal e editores</h3>
+        <p>No terminal, entre na pasta do workspace abaixo e inicie seu agente a partir dela. No editor, abra essa pasta antes de iniciar o agente.</p>
+        <p className="p-3 rounded border border-outline bg-black/40 text-xs font-code text-white break-all">
+          {workspace || 'Consulte a pasta do workspace na Biblioteca de Efeitos.'}
+        </p>
+        <p>O Studio cria um <code>.mcp.json</code> nessa pasta com a conexão MCP. Se o agente precisar de outro formato, use a configuração manual.</p>
+      </div>
+      <button type="button" onClick={() => setManual(value => !value)} aria-expanded={manual} aria-controls="mcp-manual-config"
+        className="self-start px-4 py-2 rounded border border-outline text-sm text-secondary hover:bg-surface-container-high">
+        {manual ? 'Ocultar configuração manual' : 'Ver configuração manual'}
+      </button>
+      {manual && <div id="mcp-manual-config" className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cliente MCP">
+        {([['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['vscode', 'VS Code']] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key}
+            onClick={() => { setTab(key); setCopied(false); setError('') }}
+            className={`px-3 py-2 text-xs rounded border ${tab === key ? 'bg-surface-container-high text-white border-primary' : 'text-on-surface-container-low border-outline'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-on-surface-container-low">
+        {instructions[tab]}
+      </p>
+      <pre className="p-3 rounded border border-outline bg-black/40 text-xs font-code text-white whitespace-pre-wrap break-all">{configs[tab]}</pre>
+      <button type="button" onClick={copy} className="self-start px-4 py-2 rounded bg-primary text-white text-sm">
+        {copied ? 'Copiado!' : 'Copiar configuração'}
+      </button>
+      </div>}
+      <p className="text-sm text-on-surface-container-low">
+        Mantenha o Studio aberto e execute o agente neste computador. Depois, peça:
+        <em className="block mt-2 text-white">“Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.”</em>
+      </p>
+      <button type="button" onClick={onClose} className="self-end text-sm text-on-surface-container-low hover:text-white">Fechar</button>
+    </Modal>
+  )
+}

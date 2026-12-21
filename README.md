@@ -30,6 +30,27 @@ Os efeitos ficam em `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux
 
 O estúdio não tem login próprio: ele só atende em `localhost` e recusa pedidos de outros sites. Não o exponha na rede.
 
+## Conectar um agente por MCP
+
+Na tela inicial, use **Conectar agente de IA (MCP)**. O diálogo mostra o comando
+para Claude Code e as configurações para Codex, Cursor e VS Code, com a porta da instância aberta.
+
+Ao iniciar, o Studio cria `.mcp.json` na pasta do workspace com a conexão HTTP e a porta atual. Abra essa
+pasta no cliente que lê `.mcp.json` para carregar a configuração. Outros servidores e configurações existentes
+são preservados; a conexão local gerada pelo Studio acompanha mudanças de porta.
+
+Para **Claude Desktop**, use **Instalar no Claude Desktop** na mesma janela. Abra o `.mcpb` baixado e
+confirme a instalação. A extensão usa o Node.js incluído no Claude Desktop e já traz o endereço desta
+instância. Se mudar a porta, atualize o endereço nas configurações da extensão ou baixe o pacote novamente.
+O Studio precisa continuar aberto no mesmo computador.
+
+Para gerar o arquivo sem a interface: `python -m tonefx_studio.desktop_bundle --port 8160` (salva em
+`dist/tonefx-studio.mcpb`). O pacote contém apenas o conector local; não inclui seus efeitos nem credenciais.
+
+O agente roda no mesmo computador e se conecta a `/mcp/` por Streamable HTTP, com o cabeçalho
+`x-tonefx-studio: 1`. Ele pode consultar o SDK e as pedaleiras, criar e editar efeitos, compilar e renderizar
+testes. A publicação continua na interface do Studio. Mantenha o servidor em execução enquanto usa o agente.
+
 ## Extras (opcionais)
 
 Partes específicas de um pedal ficam em extras. Hoje há um, o firmware da GP-150:

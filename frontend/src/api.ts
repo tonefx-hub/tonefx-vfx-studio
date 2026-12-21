@@ -41,7 +41,7 @@ export type Project = ProjectSummary & { manifest: Manifest; source: string; rep
 export type Template = { id: string; title: string; description: string; menu: string | null; params: string[]; ai?: boolean }
 /** a pedal the SDK builds for (backend/tonefx_studio/pedals.py), with its slots */
 export type PedalBlock = { key: string; menu: string; block: string; memory: Record<string, number>; code: number }
-export type Pedal = { id: string; title: string; models: string[]; midi: string | null; max_knobs: number | null; max_bytes: number | null; blocks: PedalBlock[] }
+export type Pedal = { id: string; title: string; models: string[]; cpu: string | null; rate: number | null; midi: string | null; max_knobs: number | null; max_bytes: number | null; blocks: PedalBlock[] }
 export type SdkSymbol = { name: string; kind: 'function' | 'macro'; signature: string; params: string[]; doc: string }
 export type Sdk = {
   files: Record<string, string>; symbols: SdkSymbol[]

@@ -3,9 +3,12 @@ import { api } from '../api'
 import { useFeature } from '../auth'
 import { Panel } from '../ui/Shell'
 import { ClaudeLogin } from '../ui/ClaudeLogin'
+import { McpConnection } from '../ui/McpConnection'
 
-export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () => void }) {
+export function QuickActions({ workspace, onAi }: { workspace: string; onAi: () => void }) {
   const ai = useFeature('ai')
+  const mcp = useFeature('mcp')
+  const [mcpOpen, setMcpOpen] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const [loginOpen, setLoginOpen] = useState(false)
@@ -24,6 +27,7 @@ export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () 
   }
   return (
     <Panel className="flex flex-col justify-between">
+      {mcpOpen && <McpConnection workspace={workspace} onClose={() => setMcpOpen(false)} />}
       {loginOpen && <ClaudeLogin onClose={() => setLoginOpen(false)}
         onReady={() => { setLoginOpen(false); onAi() }} />}
       <div>
@@ -47,14 +51,14 @@ export function QuickActions({ onAi, onBlank }: { onAi: () => void; onBlank: () 
           <span className="material-symbols-outlined text-sm">arrow_forward</span>
         </button>}
         {error && <p role="alert" className="text-xs font-code text-error">{error}</p>}
-        <button type="button" onClick={onBlank}
-          className="w-full py-2.5 px-3 bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/40 rounded-lg flex items-center justify-between font-semibold transition-colors">
+        {mcp && <button type="button" onClick={() => setMcpOpen(true)}
+          className="w-full py-2.5 px-3 bg-tertiary/15 hover:bg-tertiary/25 text-purple-300 border border-tertiary/40 rounded-lg flex items-center justify-between font-semibold transition-colors">
           <span className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-base">edit_note</span>
-            <span>Escrever em C</span>
+            <span className="material-symbols-outlined text-base text-tertiary">smart_toy</span>
+            <span>Conectar agente de IA (MCP)</span>
           </span>
           <span className="material-symbols-outlined text-sm">arrow_forward</span>
-        </button>
+        </button>}
       </div>
     </Panel>
   )

@@ -9,12 +9,17 @@ o que o SDK faz, por `vfx-sdk <comando> --json`.
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"          # instala o SDK (fixado num commit) com emulador, preview e MIDI
+pip install -e ".[dev]"          # instala o SDK com emulador, preview e MIDI
 cd frontend && npm install && npm run build && cd ..
 tonefx-studio                    # abre http://localhost:8160
 ```
 
 Para desenvolver a interface: `cd frontend && npm run dev` (página em :5173, a API continua em :8160).
+
+Ao iniciar com `tonefx-studio`, o estúdio compara o SDK instalado com o commit publicado em `main` e,
+se houver uma versão nova, atualiza pelo pip do mesmo Python (ou uv, quando pip não está disponível).
+Sem conexão, continua com o SDK instalado. Use `--no-sdk-update` ou `TONEFX_STUDIO_AUTO_UPDATE_SDK=0`
+para iniciar sem verificar atualizações. As atualizações acontecem antes de iniciar o servidor.
 
 Os efeitos ficam em `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux) ou na pasta
 `%LOCALAPPDATA%\tonefx-vfx-studio` (Windows). Mude com `--workspace` ou `TONEFX_STUDIO_WORKSPACE`.

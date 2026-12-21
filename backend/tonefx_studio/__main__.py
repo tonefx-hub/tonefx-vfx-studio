@@ -1,6 +1,7 @@
 """`tonefx-studio`: the studio on http://127.0.0.1:8160 (or --port / --host). It opens the page unless --no-open."""
 import argparse
 import os
+import sys
 import webbrowser
 
 from . import __version__
@@ -12,11 +13,20 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=int(os.environ.get("TONEFX_STUDIO_PORT", "8160")))
     ap.add_argument("--workspace", help="the folder of effects (default: the studio's own, see config.py)")
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
+    ap.add_argument("--no-sdk-update", action="store_true", default=os.environ.get("TONEFX_STUDIO_AUTO_UPDATE_SDK") == "0",
+                    help="use the installed SDK without checking for updates")
     ap.add_argument("--lan", action="store_true",
                     help="also serve the local network (phone, tablet), with a token printed at start. Anyone with the link "
                          "can use your marketplace account and AI: share it only with yourself")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
+    if not a.no_sdk_update:
+        from .sdk_updates import ensure_latest
+        try:
+            ensure_latest()
+        except RuntimeError as error:
+            print(str(error), file=sys.stderr)
+            return 1
     import secrets
     import socket
     if a.workspace:                                  # before config is imported: it reads the environment once

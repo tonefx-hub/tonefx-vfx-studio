@@ -159,12 +159,8 @@ def delete(rid: str) -> None:
 async def render(pid: str, recording: str, knobs: dict[str, float]) -> dict:
     d = projects.folder(pid)
     clip = recording[5:] if recording.startswith("clip-") and recording[5:] in BUILTIN else str(audio_path(recording))
-    args = ["preview", pid, "--clip", clip]
-    # Newer SDKs can render longer clips; the pinned SDK still uses its default duration.
-    from tonefx_vfx.cli import parser
-    _, unsupported = parser().parse_known_args(["preview", pid, "--seconds", "240"])
-    if not unsupported:
-        args += ["--seconds", "240"]
+    # The SDK's default is 30 s. Request the full preview limit so longer DRY clips stay covered.
+    args = ["preview", pid, "--clip", clip, "--seconds", "240"]
     for k, v in knobs.items():
         if not re.match(r"^[A-Za-z_][A-Za-z0-9_ ]{0,40}$", k):
             raise ClipError("bad knob name %r" % k)

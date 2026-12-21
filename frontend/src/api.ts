@@ -61,6 +61,11 @@ export type Config = { dry_channel: number; rate: number; auth: string }
 export type FieldError = { field: string; message: string }
 export type Session = { signed_in: boolean; name?: string; publish?: boolean; fwDev?: boolean; [k: string]: unknown }
 export type LoginState = { state: 'idle' | 'waiting' | 'done' | 'failed'; url: string | null; error: string | null }
+export type PublicationDetails = {
+  price: number; promo_price: number | null; description: string; license: string | null; video: string; cover: string | null
+  knob_defaults: boolean; tested_on_device: boolean
+}
+export type TestSettings = { knobs: Record<string, number>; recording: string | null }
 
 /** licenças que o autor pode declarar (as que o SDK aceita) */
 export const LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MPL-2.0', 'GPL-2.0-or-later', 'GPL-3.0-or-later',
@@ -120,8 +125,10 @@ export const api = {
   render: (pid: string, b: { recording: string; knobs: Record<string, number>; tail: number }) =>
     call<RenderResult>(`/api/projects/${encodeURIComponent(pid)}/render`, json('POST', b)),
   renderAudio: (pid: string, key: string) => `/api/projects/${encodeURIComponent(pid)}/renders/${encodeURIComponent(key)}/audio`,
-  publish: (pid: string, b: { description: string; price?: number; license?: string; tested_on_device?: boolean; dry_run?: boolean; yes?: boolean }) =>
-    call<{ ok: boolean; result?: string; submission?: unknown }>(`/api/projects/${encodeURIComponent(pid)}/publish`, json('POST', b)),
+  publication: (pid: string) => call<PublicationDetails>(`/api/projects/${encodeURIComponent(pid)}/publication`),
+  savePublication: (pid: string, b: PublicationDetails) => call<PublicationDetails>(`/api/projects/${encodeURIComponent(pid)}/publication`, json('PUT', b)),
+  publish: (pid: string, b: PublicationDetails & TestSettings & { dry_run?: boolean; yes?: boolean }) =>
+    call<{ ok: boolean; result?: string; submission?: unknown; project?: Project }>(`/api/projects/${encodeURIComponent(pid)}/publish`, json('POST', b)),
   session: () => call<Session>('/api/marketplace/session'),
   login: () => call<LoginState>('/api/marketplace/login/start', { method: 'POST' }),
   loginState: () => call<LoginState>('/api/marketplace/login'),

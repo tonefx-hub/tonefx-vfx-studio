@@ -46,6 +46,6 @@ def test_cli_port_is_available_during_startup(monkeypatch):
         calls.append((kwargs["port"], os.environ["TONEFX_STUDIO_PORT"]))
 
     monkeypatch.setattr(uvicorn, "run", run)
-    main(["--no-open"])
-    main(["--no-open", "--port", "9000"])
+    main(["--no-open", "--no-sdk-update"])
+    main(["--no-open", "--no-sdk-update", "--port", "9000"])
     assert calls == [(8161, "8161"), (9000, "9000")]

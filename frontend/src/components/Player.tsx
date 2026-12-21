@@ -20,7 +20,7 @@ function padTo(b: AudioBuffer, len: number): AudioBuffer {
   return out
 }
 
-// o DRY cortado no tamanho do efeito: o preview do SDK ouve só os primeiros 30 s, e os dois têm de ter o mesmo tempo
+// Limit the DRY buffer when it exceeds the SDK's maximum preview duration.
 function cropTo(b: AudioBuffer, len: number): AudioBuffer {
   if (b.length <= len) return b
   const out = actx().createBuffer(b.numberOfChannels, len, b.sampleRate)

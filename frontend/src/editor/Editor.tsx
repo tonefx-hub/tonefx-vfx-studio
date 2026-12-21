@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../ui/ui.css'
-import { ApiError, api, type FieldError, type Manifest, type Project as P, type Pedal, type Report, type Sdk } from '../api'
+import { ApiError, api, type FieldError, type Manifest, type Project as P, type Pedal, type Report, type Sdk, type TestSettings } from '../api'
 import { AiPanel } from '../components/AiPanel'
 import { title as aiTitle } from '../components/AiFeed'
 import { CEditor } from '../components/CEditor'
@@ -24,6 +24,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   const [p, setP] = useState<P | null>(null)
   const [sdk, setSdk] = useState<Sdk | null>(null)
   const [pedals, setPedals] = useState<Pedal[]>([])
+  const [testSettings, setTestSettings] = useState<TestSettings>({ knobs: {}, recording: null })
   const [source, setSource] = useState('')
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [dirty, setDirty] = useState({ source: false, manifest: false })
@@ -226,6 +227,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
           <div className={`flex-1 min-h-0 overflow-y-auto p-4 bg-surface-container-low ${mode === 'test' ? '' : 'hidden'}`}>
             <fieldset className="plain" disabled={aiActive}>
               <TestPanel pid={id} manifest={manifest} sdk={sdk} beforeRender={save}
+                onSettings={setTestSettings}
                 onBuild={r => { setReport(r); api.project(id).then(setP) }} />
             </fieldset>
           </div>
@@ -255,7 +257,12 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
               </fieldset>)}
             {tab === 'ai' && <AiPanel p={p} s={view} active={aiActive} cancelling={cancelling} available={available}
               onAsk={askAi} onCancel={cancelAi} goTab={() => setMode('test')} />}
-            {tab === 'publish' && <PublishPanel pid={id} manifest={manifest} report={report} dirty={dirty.source || dirty.manifest} save={save} />}
+            {tab === 'publish' && <PublishPanel pid={id} manifest={manifest} report={report} dirty={dirty.source || dirty.manifest} save={save}
+              testSettings={testSettings} onProject={updated => {
+                setP(updated)
+                if (!live.current.dirty.source) setSource(updated.source)
+                if (!live.current.dirty.manifest) setManifest(updated.manifest)
+              }} />}
           </div>
         </section>
       </div>

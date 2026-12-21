@@ -25,13 +25,13 @@ def _env():
     return env
 
 
-async def run(args, *, cwd=None, timeout=300, stdin=None):
+async def run(args, *, cwd=None, timeout=300, stdin=None, module="tonefx_vfx"):
     """-> the JSON the command printed (its 'ok' may be False). Raises SdkFailed when it prints nothing usable."""
     folder = Path(cwd or WORKSPACE)
     try:
         folder.mkdir(parents=True, exist_ok=True)           # the first action of a new studio creates its workspace folder
         proc = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "tonefx_vfx", *args, "--json", cwd=str(folder), env=_env(),
+            sys.executable, "-m", module, *args, "--json", cwd=str(folder), env=_env(),
             stdin=asyncio.subprocess.PIPE if stdin else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except OSError as e:

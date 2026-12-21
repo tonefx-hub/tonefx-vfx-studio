@@ -96,6 +96,10 @@ def test_effect_lifecycle_params_build_render_delete(client):
 
     rendered = client.post(f"/api/projects/{pid}/render", json={"recording": "clip-cream", "knobs": {"Drive": 60}, "tail": 0}, headers=MARK).json()
     assert rendered["ok"] is True, rendered
+    dry = client.get("/api/recordings/clip-cream").json()
+    assert dry["seconds"] > 30  # regression: this clip used to be cut off by the SDK's default preview limit
+    assert rendered["seconds"] >= dry["seconds"]
+    assert rendered["seconds"] <= dry["seconds"] + 3.1  # the SDK adds the effect's tail
     audio = client.get(f"/api/projects/{pid}/renders/{rendered['id']}/audio")
     assert audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
 

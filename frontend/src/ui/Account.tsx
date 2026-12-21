@@ -3,7 +3,7 @@ import { api, type Session } from '../api'
 
 /** Conta do marketplace: link para a conta no Hub após o login pelo SDK.
  *  A senha e o token ficam com o SDK; a tela só vê o nome e se pode publicar. */
-export function Account() {
+export function Account({ onSignedIn }: { onSignedIn?: () => void } = {}) {
   const [s, setS] = useState<Session | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -18,7 +18,7 @@ export function Account() {
       for (let i = 0; i < 400; i++) {
         await new Promise(r => setTimeout(r, 1500))
         const now = await api.loginState()
-        if (now.state === 'done') break
+        if (now.state === 'done') { onSignedIn?.(); break }
         if (now.state === 'failed') { setErr(now.error ?? 'não foi possível entrar'); break }
       }
     } catch (e) { setErr((e as Error).message) }

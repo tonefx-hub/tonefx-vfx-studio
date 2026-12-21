@@ -15,10 +15,10 @@ import secrets
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, projects, sdk
+from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, projects, publication, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
@@ -171,11 +171,21 @@ class SaveProject(BaseModel):
     source: str | None = None
 
 
-class PublishReq(BaseModel):
-    description: str = ""
-    price: float | None = None
+class PublicationDetails(BaseModel):
+    description: str = Field(default="", max_length=1000)
+    price: float = Field(default=0, ge=0, le=999.99, allow_inf_nan=False)
+    promo_price: float | None = Field(default=None, gt=0, le=999.99, allow_inf_nan=False)
     license: str | None = None
+    video: str = Field(default="", max_length=2048)
+    cover: str | None = Field(default=None, max_length=140000)
+    knob_defaults: bool = True
     tested_on_device: bool = False
+
+
+class PublishReq(PublicationDetails):
+    description: str = Field(min_length=10, max_length=1000)
+    knobs: dict[str, float] = {}
+    recording: str | None = None
     dry_run: bool = False
     yes: bool = False
 
@@ -272,9 +282,59 @@ async def build(pid: str):
     return await _sdk_report(pid, ["build", pid], "build")
 
 
+@app.get("/api/projects/{pid}/publication")
+def publication_details(pid: str):
+    _folder(pid)
+    return publication.load(pid)
+
+
+@app.put("/api/projects/{pid}/publication")
+def save_publication_details(pid: str, body: PublicationDetails):
+    _folder(pid)
+    try:
+        publication.save(pid, body.model_dump())
+    except ValueError as e:
+        _fail(422, str(e))
+    return publication.load(pid)
+
+
 @app.post("/api/projects/{pid}/publish")
 async def publish(pid: str, body: PublishReq):
     _folder(pid)
+    if not body.dry_run and not body.yes:
+        _fail(409, "Confirme o envio antes de publicar.")
+    try:
+        # Validate all optional fields before changing the source or package files.
+        publication.validate(body.model_dump())
+        if len(" ".join(body.description.split())) < 10:
+            raise ValueError("Escreva uma descrição com pelo menos 10 caracteres.")
+    except ValueError as e:
+        _fail(422, str(e))
+    _finite(body.knobs)
+    updated = None
+    if body.knob_defaults and body.knobs:
+        current = projects.get(pid)
+        manifest = current["manifest"]
+        known = {p["name"] for p in manifest["params"]}
+        if body.knobs.keys() - known:
+            _fail(422, "Os knobs informados não pertencem a este efeito.")
+        changed = any(p["default"] != body.knobs.get(p["name"], p["default"]) for p in manifest["params"])
+        if changed:
+            if not body.recording:
+                _fail(422, "Escolha um trecho na aba Teste para usar os knobs atuais como padrão.")
+            try:
+                clips.get(body.recording, with_wave=False)
+                manifest["params"] = [{**p, "default": body.knobs.get(p["name"], p["default"])} for p in manifest["params"]]
+                updated = projects.save(pid, manifest=manifest)
+                rendered = await clips.render(pid, body.recording, body.knobs)
+                if not rendered.get("ok"):
+                    _fail(422, rendered.get("error") or "Não foi possível testar os novos padrões.")
+            except (projects.BadRequest, clips.ClipError) as e:
+                _fail(422, str(e))
+    try:
+        publication.save(pid, body.model_dump())
+    except ValueError as e:
+        _fail(422, str(e))
     args = ["publish", pid]
     if body.description:
         args += ["--description", body.description]
@@ -289,11 +349,13 @@ async def publish(pid: str, body: PublishReq):
     if body.yes:
         args.append("--yes")
     try:
-        data = await sdk.run(args, timeout=600)
+        data = await sdk.run(args, timeout=600, module="tonefx_studio.publication_cli")
     except sdk.SdkFailed as e:
         _fail(422, e.message)
     if not data.get("ok"):
         _fail(422, sdk.failed(data))
+    if updated:
+        data["project"] = updated
     return data
 
 

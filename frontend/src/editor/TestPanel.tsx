@@ -1,7 +1,7 @@
 // "Teste": pick (or record / upload) a DRY clip, set the knobs, hear DRY vs effect.
 // The render always uses the code on screen: the server rebuilds first when it changed.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, type Manifest, type Recording, type RenderResult, type Report, type Sdk } from '../api'
+import { api, type Manifest, type Recording, type RenderResult, type Report, type Sdk, type TestSettings } from '../api'
 import { Player, primeAudio } from '../components/Player'
 import { Recorder } from '../components/Recorder'
 import type { Param } from '../api'
@@ -22,8 +22,9 @@ const store = {
 
 const card = 'bg-surface-container border border-outline rounded-lg p-3.5'
 
-export function TestPanel({ pid, manifest, beforeRender }: {
+export function TestPanel({ pid, manifest, beforeRender, onSettings }: {
   pid: string; manifest: Manifest; sdk: Sdk | null; beforeRender: () => Promise<boolean>; onBuild: (r: Report) => void
+  onSettings: (settings: TestSettings) => void
 }) {
   const [recs, setRecs] = useState<Recording[]>([])
   const [rec, setRec] = useState<Recording | null>(null)
@@ -41,6 +42,7 @@ export function TestPanel({ pid, manifest, beforeRender }: {
   const autoPlay = useRef(false)
   const wantRender = useRef(false)
   const [playToken, setPlayToken] = useState(0)
+  useEffect(() => { onSettings({ knobs, recording: rec?.id ?? null }) }, [knobs, rec?.id, onSettings])
 
   const pick = useCallback(async (id: string) => {
     if (!id) { setRec(null); return }

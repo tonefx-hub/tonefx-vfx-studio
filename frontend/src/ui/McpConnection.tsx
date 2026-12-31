@@ -59,12 +59,18 @@ export function McpConnection({ workspace, onClose }: { workspace: string; onClo
       </div>
       <div className="space-y-3 rounded-lg border border-outline p-4 text-sm text-on-surface-container-low">
         <h3 className="font-semibold text-white">Claude Desktop</h3>
-        <p>Baixe a extensão, abra o arquivo no Claude Desktop e confirme a instalação. O endereço do Studio já vem preenchido.</p>
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>Baixe a extensão (<code>tonefx-studio.mcpb</code>).</li>
+          <li>No Claude Desktop, abra <strong className="text-white">Configurações → Aplicativo para desktop → Extensões</strong> (ou <strong className="text-white">Gerenciar</strong>, ao lado de Extensões).</li>
+          <li>Em <strong className="text-white">Configurações avançadas</strong>, clique em <strong className="text-white">Instalar extensão</strong> e escolha o arquivo baixado.</li>
+          <li>Confirme a instalação. O endereço do Studio já vem preenchido.</li>
+        </ol>
         <button type="button" onClick={download} disabled={downloading} aria-busy={downloading}
           className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-white hover:bg-blue-600 disabled:opacity-50">
           <span className="material-symbols-outlined text-base" aria-hidden="true">download</span>
-          {downloading ? 'Preparando download…' : 'Instalar no Claude Desktop'}
+          {downloading ? 'Preparando download…' : 'Baixar extensão'}
         </button>
+        <p className="text-xs">Não use “Fazer upload de plugin” nem anexe o arquivo a uma conversa: a extensão só é instalada pelo caminho acima.</p>
         <p className="text-xs">Mantenha o Studio aberto no mesmo computador enquanto usa a extensão.</p>
       </div>
       {error && <p role="alert" className="text-xs text-error">{error}</p>}

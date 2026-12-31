@@ -1,105 +1,130 @@
 # ToneFX VFX Studio
 
-Estúdio local para criar, compilar, ouvir, enviar ao pedal e publicar efeitos de guitarra (formato VFX) para
-pedaleiras multi-efeito. Roda no seu computador (Linux; Windows ainda não verificado). Por trás está o
-[ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): o estúdio só mostra e aciona
-o que o SDK faz, por `vfx-sdk <comando> --json`.
+A local studio to create, build, hear and publish guitar effects (VFX format) for multi-effects pedals. It runs on your own
+computer (Linux; Windows not verified yet). Underneath is the
+[ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): the studio only shows and drives what the SDK
+does, through `vfx-sdk <command> --json`.
 
-## Instalar e rodar
+![Effect library: create with AI, connect an agent, sync and import effects](docs/images/library.png)
+
+The interface is in Portuguese; the button names below are quoted as they appear on screen.
+
+## Install and run
 
 ```sh
+git clone https://github.com/tonefx-hub/tonefx-vfx-studio.git && cd tonefx-vfx-studio
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"          # instala o SDK com emulador, preview e MIDI
+pip install -e ".[dev]"          # installs the SDK with the emulator, preview and MIDI
 cd frontend && npm install && npm run build && cd ..
-tonefx-studio                    # abre http://localhost:8160
+tonefx-studio                    # opens http://localhost:8160
 ```
 
-Para desenvolver a interface: `cd frontend && npm run dev` (página em :5173, a API continua em :8160).
+If port 8160 is taken, use `tonefx-studio --port 8161`.
 
-Ao iniciar com `tonefx-studio`, o estúdio compara o SDK instalado com o commit publicado em `main` e,
-se houver uma versão nova, atualiza pelo pip do mesmo Python (ou uv, quando pip não está disponível).
-Sem conexão, continua com o SDK instalado. Use `--no-sdk-update` ou `TONEFX_STUDIO_AUTO_UPDATE_SDK=0`
-para iniciar sem verificar atualizações. As atualizações acontecem antes de iniciar o servidor.
+To work on the interface: `cd frontend && npm run dev` (page on :5173, the API stays on :8160).
 
-Os efeitos ficam em `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux) ou na pasta
-`%LOCALAPPDATA%\tonefx-vfx-studio` (Windows). Mude com `--workspace` ou `TONEFX_STUDIO_WORKSPACE`.
+When started with `tonefx-studio`, the studio compares the installed SDK with the commit published on `main` and, if there is a
+newer one, updates it with the pip of the same Python (or uv, when pip is not available). Offline, it carries on with the
+installed SDK. Use `--no-sdk-update` or `TONEFX_STUDIO_AUTO_UPDATE_SDK=0` to start without checking. Updates happen before the
+server starts.
 
-## O que faz
+Effects are kept in `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux) or under `%LOCALAPPDATA%\tonefx-vfx-studio`
+(Windows). Change it with `--workspace` or `TONEFX_STUDIO_WORKSPACE`.
 
-- **Efeitos:** criar a partir de um modelo, editar o C e o `manifest.json`, salvar (Ctrl+S).
-- **Importar efeito (.zip):** cria um efeito a partir de um `.zip` com `effect.c` e `manifest.json` (até 8 MB), como o exportado
-  pelo fx-studio ou uma pasta de efeito do SDK. O efeito recebe um id novo. O código precisa usar `vfx_effect.h`: projetos na
-  interface antiga (`gp150_module.h`, `vfx1_module.h`) e pacotes de módulos binários são recusados, porque o SDK não os compila.
-- **Sincronizar com o marketplace:** ao abrir a biblioteca (ou em **Sincronizar**), traz os efeitos que você publicou, com o
-  código. Uma versão mais nova só substitui o código local se ele não foi editado. O que você apaga aqui só volta pelo botão.
-- **Compilar** (Ctrl+B), **Verificar** e **Testar** (emulador do pedal), pelo SDK.
-- **Teste:** o SDK renderiza o efeito (com os knobs) sobre um trecho de guitarra: os exemplos do SDK ou um WAV de 48 kHz seu.
-- **Knobs:** editados na aba Parâmetros; ficam no bloco `params[]` do código C, que o SDK lê.
-- **Publicar:** escolher **Community** (publicação imediata) ou **Verified** (revisão/verificação), com a conta do SDK (`vfx-sdk login`). O destino fica salvo no rascunho; **Simular envio** permite conferir o fluxo antes de enviar.
-- **IA:** o Claude Code trabalha na pasta do workspace, com o guia do SDK, e compila e testa antes de terminar.
+## What it does
 
-O estúdio não tem login próprio: ele só atende em `localhost` e recusa pedidos de outros sites. Não o exponha na rede.
+- **Effects:** create from a template, edit the C code and the knobs, save (Ctrl+S).
+- **Import an effect (`Importar efeito (.zip)`):** creates an effect from a `.zip` with `effect.c` and `manifest.json` (up to
+  8 MB), such as an fx-studio export or a zipped SDK effect folder. The effect gets a new id. The code must use `vfx_effect.h`:
+  projects on the older interface (`gp150_module.h`, `vfx1_module.h`) and packages of binary modules are refused, because the SDK
+  does not build them.
+- **Sync with the marketplace (`Sincronizar`):** when the library opens, or with the button, brings in the effects you published,
+  with their source. A newer version replaces the local code only if you have not edited it. Effects you deleted here come back
+  only with the button.
+- **Build** (Ctrl+B) and **check**, through the SDK.
+- **Test:** the SDK renders the effect, with its knobs, over a guitar clip: the SDK's examples, a recording or your own 48 kHz WAV.
+- **Knobs:** edited in the `Parâmetros` tab; they live in the `params[]` block of the C code, which the SDK reads.
+- **Publish:** choose **Community** (published at once) or **Verified** (reviewed), with the SDK's account (`vfx-sdk login`). The
+  choice is saved in the draft, and a dry run lets you check everything before sending.
+- **AI:** Claude Code works in the workspace folder, with the SDK's guide, and builds and tests before it finishes.
 
-A aba **Publicação** acompanha a versão no ar e os envios Verified, incluindo decisões e motivos de recusa.
-Permite retirar um envio em revisão ou tirar o efeito da vitrine. O histórico da Community fica preservado
-no workspace a partir das versões consultadas pelo Studio; os envios Verified são recuperados do marketplace.
+The studio has no login of its own: it answers only on `localhost` and refuses requests from other sites. Do not expose it to the
+network.
 
-## Conectar um agente por MCP
+### Test with a guitar
 
-Na tela inicial, use **Conectar agente de IA (MCP)**. O diálogo mostra o comando
-para Claude Code e as configurações para Codex, Cursor e VS Code, com a porta da instância aberta.
+Compare the dry clip with the effect, move the knobs, and see the waveform, the spectrum and the spectrogram.
 
-Ao iniciar, o Studio cria `.mcp.json` na pasta do workspace com a conexão HTTP e a porta atual. Abra essa
-pasta no cliente que lê `.mcp.json` para carregar a configuração. Outros servidores e configurações existentes
-são preservados; a conexão local gerada pelo Studio acompanha mudanças de porta.
+![Test tab: dry clip, knobs, waveform, spectrum and spectrogram, with the knob editor on the right](docs/images/test-and-knobs.png)
 
-Para **Claude Desktop**, use **Instalar no Claude Desktop** na mesma janela. Abra o `.mcpb` baixado e
-confirme a instalação. A extensão usa o Node.js incluído no Claude Desktop e já traz o endereço desta
-instância. Se mudar a porta, atualize o endereço nas configurações da extensão ou baixe o pacote novamente.
-O Studio precisa continuar aberto no mesmo computador.
+### Create with AI
 
-Para gerar o arquivo sem a interface: `python -m tonefx_studio.desktop_bundle --port 8160` (salva em
-`dist/tonefx-studio.mcpb`). O pacote contém apenas o conector local; não inclui seus efeitos nem credenciais.
+Describe the sound you want. The assistant writes the C code, builds it and tests it while you follow along.
 
-O agente roda no mesmo computador e se conecta a `/mcp/` por Streamable HTTP, com o cabeçalho
-`x-tonefx-studio: 1`. Ele pode consultar o SDK e as pedaleiras, criar e editar efeitos, compilar e renderizar
-testes. A publicação continua na interface do Studio. Mantenha o servidor em execução enquanto usa o agente.
+![AI assistant working on a British crunch amp, next to the C editor](docs/images/ai-assistant.png)
 
-## Extras (opcionais)
+### Publication
 
-Partes específicas de um pedal ficam em extras. Hoje há um, o firmware da GP-150:
+The `Publicação` tab follows the live version and the Verified submissions, including decisions and the reasons for a refusal. You
+can withdraw a submission under review or take the effect off the shelf. Community history is kept in the workspace from the
+versions the studio has seen; Verified submissions are read back from the marketplace.
 
-- **`extras/firmware/`** (backend) e **`frontend/src/extras/firmware/`** (tela): enviar o `.bin`, ver o pedal, gravar.
-  Veja o `README.md` da pasta.
+## Connect an agent through MCP
 
-Para remover um extra, apague as pastas dele (no backend e na interface). O estúdio continua igual, sem o item
-"Extras" quando não há nenhum. Nada no núcleo importa um extra: a interface os carrega com `import.meta.glob`
-e o carregador do backend ignora pastas que não existem e isola um extra com erro.
+On the home screen, use **Conectar agente de IA (MCP)**. The dialog shows the command for Claude Code and the settings for Codex,
+Cursor and VS Code, with the port of the running instance.
 
-## Estrutura
+On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. Open that folder in
+a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
+wrote follows port changes.
+
+For **Claude Desktop**, use **Instalar no Claude Desktop** in the same window. Open the downloaded `.mcpb` and confirm the
+installation. The extension uses the Node.js bundled with Claude Desktop and already carries the address of this instance. If the
+port changes, update the address in the extension's settings or download the package again. The studio must stay open on the same
+computer.
+
+To make the file without the interface: `python -m tonefx_studio.desktop_bundle --port 8160` (saved as
+`dist/tonefx-studio.mcpb`). The package holds only the local connector, not your effects or credentials.
+
+The agent runs on the same computer and connects to `/mcp/` over Streamable HTTP, with the header `x-tonefx-studio: 1`. It can look
+up the SDK and the pedals, create and edit effects, build and render tests. Publishing stays in the studio's interface. Keep the
+server running while you use the agent.
+
+## Extras (optional)
+
+What is specific to one pedal lives in extras. Today there is one, the GP-150 firmware:
+
+- **`extras/firmware/`** (backend) and **`frontend/src/extras/firmware/`** (screen): upload the `.bin`, see the pedal, flash it.
+  See the [README of that folder](extras/firmware/README.md) for what works today.
+
+To remove an extra, delete its folders (backend and interface). The studio stays the same, without the "Extras" item when there are
+none. Nothing in the core imports an extra: the interface loads them with `import.meta.glob`, and the backend loader ignores
+missing folders and isolates an extra that fails.
+
+## Layout
 
 ```
-backend/tonefx_studio/   API (FastAPI), ponte com o SDK (sdk.py), projetos, IA, login e carregador de extras
-frontend/                interface (React + Monaco), compilada para frontend/dist e servida pelo backend
-extras/                  partes opcionais (hoje: firmware)
-tests/                   API contra o SDK de verdade (compila, testa e ouve um efeito)
+backend/tonefx_studio/   API (FastAPI), SDK bridge (sdk.py), projects, AI, sign-in and the extras loader
+frontend/                interface (React + Monaco), built to frontend/dist and served by the backend
+extras/                  optional parts (today: firmware)
+tests/                   the API against the real SDK (builds, tests and renders an effect)
 ```
 
-## Testes
+## Tests
 
 ```sh
 pip install -e ".[dev]" && pytest
 ```
 
-Os testes usam um diretório temporário para o estúdio e não tocam no seu workspace nem na sua conta.
+The tests use a temporary folder for the studio and touch neither your workspace nor your account.
 
-## Licença
+## License
 
 Copyright (C) 2026 Ricardo JL Rufino
 
-Este projeto usa a [GNU Affero General Public License v3.0 ou posterior](LICENSE) (`AGPL-3.0-or-later`). Você pode usar, estudar,
-modificar e redistribuir o código. Se distribuir um programa que contenha este código ou partes dele, modificado ou não, precisa
-entregar o código-fonte completo sob a mesma licença. Se modificar o programa e deixar outras pessoas usá-lo pela rede, precisa
-oferecer a elas o código-fonte da sua versão.
+This project is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). You may use,
+study, modify and redistribute the code. If you distribute a program that contains this code or parts of it, modified or not, you
+must provide the complete source code under the same license. If you modify the program and let others use it over a network, you
+must offer them the source code of your version.
 
-Os efeitos que você cria com o estúdio são seus: a licença do estúdio não se aplica a eles. O SDK, instalado à parte, é MIT.
+The effects you create with the studio are yours: the studio's license does not apply to them. The SDK, installed separately, is MIT.

@@ -13,6 +13,7 @@ export type Param = {
 export type Manifest = {
   name: string; id: string; menu: string; sources: string[]
   cost: 'auto' | number; params: Param[]
+  params_error?: string | null     // por que o params[] do C não pôde ser lido (código no meio da digitação)
   description?: Record<string, string>; origin?: string
 }
 export type Diagnostic = { file: string; line: number; col: number; severity: 'error' | 'warning' | 'note'; message: string }
@@ -31,6 +32,11 @@ export type ProjectSummary = {
   ai?: AiInfo | null
   stale?: boolean
   target?: string | null; pedals?: string[]
+  market?: { version: number; channel: 'community' | 'verified'; changed: boolean } | null   // no ar no marketplace (última sincronização)
+}
+export type SyncResult = {
+  signed_in: boolean; added?: string[]; updated?: string[]; kept?: string[]; removed?: number
+  failed?: { name: string; reason: string }[]
 }
 export type AiInfo = {
   prompt: string; status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled'; created: number
@@ -59,13 +65,26 @@ export type RenderResult = {
 }
 export type Config = { dry_channel: number; rate: number; auth: string }
 export type FieldError = { field: string; message: string }
-export type Session = { signed_in: boolean; name?: string; publish?: boolean; fwDev?: boolean; [k: string]: unknown }
+export type Session = { signed_in: boolean; name?: string; publish?: boolean; canPublish?: boolean; canVerified?: boolean; emailConfirmed?: boolean; fwDev?: boolean; [k: string]: unknown }
 export type LoginState = { state: 'idle' | 'waiting' | 'done' | 'failed'; url: string | null; error: string | null }
 export type PublicationDetails = {
+  channel: 'community' | 'verified'
   price: number; promo_price: number | null; description: string; license: string | null; video: string; cover: string | null
   knob_defaults: boolean; tested_on_device: boolean
 }
 export type TestSettings = { knobs: Record<string, number>; recording: string | null }
+export type PublicationVersion = {
+  version: number; channel: 'community' | 'verified'; price: number; promo_price?: number | null
+  license?: string | null; publishedAt?: string | null; targets: string[]
+}
+export type PublicationSubmission = {
+  id: string; version: number; status: string; reason?: string | null; createdAt?: string | null
+  reviewedAt?: string | null; price?: number; openSource?: boolean; license?: string | null; port?: { target: string } | null
+}
+export type PublicationStatus = {
+  id: string | null; live: (PublicationVersion & { name?: string }) | null
+  versions: PublicationVersion[]; submissions: PublicationSubmission[]
+}
 
 /** licenças que o autor pode declarar (as que o SDK aceita) */
 export const LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MPL-2.0', 'GPL-2.0-or-later', 'GPL-3.0-or-later',
@@ -110,6 +129,7 @@ export const api = {
   project: (id: string) => call<Project>(`/api/projects/${encodeURIComponent(id)}`),
   pedals: () => call<Pedal[]>('/api/pedals'),
   create: (b: { title: string; template: string; prompt?: string; pedal?: string; block?: string }) => call<Project>('/api/projects', json('POST', b)),
+  importProject: (zip: Blob) => call<Project>('/api/projects/import', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zip }),
   save: (id: string, b: { title?: string; manifest?: Partial<Manifest>; source?: string }) =>
     call<Project>(`/api/projects/${encodeURIComponent(id)}`, json('PUT', b)),
   remove: (id: string) => call<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -126,13 +146,17 @@ export const api = {
     call<RenderResult>(`/api/projects/${encodeURIComponent(pid)}/render`, json('POST', b)),
   renderAudio: (pid: string, key: string) => `/api/projects/${encodeURIComponent(pid)}/renders/${encodeURIComponent(key)}/audio`,
   publication: (pid: string) => call<PublicationDetails>(`/api/projects/${encodeURIComponent(pid)}/publication`),
+  publicationStatus: (pid: string) => call<PublicationStatus>(`/api/projects/${encodeURIComponent(pid)}/publication/status`),
+  publicationWithdraw: (pid: string, submission: string) => call<{ ok: boolean }>(`/api/projects/${encodeURIComponent(pid)}/publication/withdraw`, json('POST', { submission, yes: true })),
+  publicationUnlist: (pid: string) => call<{ ok: boolean; result: string }>(`/api/projects/${encodeURIComponent(pid)}/publication/unlist`, json('POST', { yes: true })),
   savePublication: (pid: string, b: PublicationDetails) => call<PublicationDetails>(`/api/projects/${encodeURIComponent(pid)}/publication`, json('PUT', b)),
   publish: (pid: string, b: PublicationDetails & TestSettings & { dry_run?: boolean; yes?: boolean }) =>
-    call<{ ok: boolean; result?: string; submission?: unknown; project?: Project }>(`/api/projects/${encodeURIComponent(pid)}/publish`, json('POST', b)),
+    call<{ ok: boolean; result?: string; submission?: unknown; project?: Project; targets?: string[]; leftOut?: { target: string; why: string }[] }>(`/api/projects/${encodeURIComponent(pid)}/publish`, json('POST', b)),
   session: () => call<Session>('/api/marketplace/session'),
   login: () => call<LoginState>('/api/marketplace/login/start', { method: 'POST' }),
   loginState: () => call<LoginState>('/api/marketplace/login'),
   loginCancel: () => call<LoginState>('/api/marketplace/login/cancel', { method: 'POST' }),
+  sync: (restore: boolean) => call<SyncResult>(`/api/marketplace/sync?restore=${restore}`, { method: 'POST' }),
   logout: () => call<unknown>('/api/marketplace/logout', { method: 'POST' }),
   aiReady: () => call<{ ready: boolean }>('/api/ai/ready'),
   aiLogin: () => call<LoginState>('/api/ai/login/start', { method: 'POST' }),

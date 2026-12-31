@@ -6,6 +6,7 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 import ipaddress
@@ -18,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, projects, publication, sdk
+from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, project_zip, projects, publication, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
@@ -172,6 +173,7 @@ class SaveProject(BaseModel):
 
 
 class PublicationDetails(BaseModel):
+    channel: Literal["community", "verified"] = "community"
     description: str = Field(default="", max_length=1000)
     price: float = Field(default=0, ge=0, le=999.99, allow_inf_nan=False)
     promo_price: float | None = Field(default=None, gt=0, le=999.99, allow_inf_nan=False)
@@ -188,6 +190,14 @@ class PublishReq(PublicationDetails):
     recording: str | None = None
     dry_run: bool = False
     yes: bool = False
+
+
+class PublicationAction(BaseModel):
+    yes: bool = False
+
+
+class WithdrawPublication(PublicationAction):
+    submission: str = Field(min_length=1, max_length=200)
 
 
 class RenderReq(BaseModel):
@@ -228,6 +238,17 @@ async def new_project(body: NewProject):
         context = ("\nPedal: %s. Slot: %s (.block = VFX_%s)." % (pedals.get(body.pedal)["title"], slot, body.block)) if body.pedal else ""
         await _start_ai(p["id"], body.prompt.strip() + context)
     return p
+
+
+@app.post("/api/projects/import", status_code=201)
+async def import_project(request: Request, title: str = ""):
+    """the body is the .zip itself"""
+    try:
+        return await project_zip.import_zip(await request.body(), title)
+    except projects.BadRequest as e:
+        _fail(422, str(e))
+    except sdk.SdkFailed as e:
+        _fail(422, e.message)
 
 
 @app.get("/api/projects/{pid}")
@@ -288,6 +309,39 @@ def publication_details(pid: str):
     return publication.load(pid)
 
 
+async def _publication_action(pid, action, *, yes=False, submission=None):
+    _folder(pid)
+    if action != "status" and not yes:
+        _fail(409, "Confirme esta ação de publicação.")
+    args = [action, pid]
+    if yes:
+        args.append("--yes")
+    if submission is not None:
+        args += ["--submission", submission]
+    try:
+        data = await sdk.run(args, module="tonefx_studio.publication_manage", timeout=90)
+    except sdk.SdkFailed as error:
+        _fail(422, error.message)
+    if not data.get("ok"):
+        _fail(422, sdk.failed(data))
+    return data
+
+
+@app.get("/api/projects/{pid}/publication/status")
+async def publication_status(pid: str):
+    return await _publication_action(pid, "status")
+
+
+@app.post("/api/projects/{pid}/publication/withdraw")
+async def withdraw_publication(pid: str, body: WithdrawPublication):
+    return await _publication_action(pid, "withdraw", yes=body.yes, submission=body.submission)
+
+
+@app.post("/api/projects/{pid}/publication/unlist")
+async def unlist_publication(pid: str, body: PublicationAction):
+    return await _publication_action(pid, "unlist", yes=body.yes)
+
+
 @app.put("/api/projects/{pid}/publication")
 def save_publication_details(pid: str, body: PublicationDetails):
     _folder(pid)
@@ -335,7 +389,7 @@ async def publish(pid: str, body: PublishReq):
         publication.save(pid, body.model_dump())
     except ValueError as e:
         _fail(422, str(e))
-    args = ["publish", pid]
+    args = ["publish", pid, "--channel", body.channel]
     if body.description:
         args += ["--description", body.description]
     if body.price is not None:
@@ -549,7 +603,26 @@ async def marketplace_login_cancel():
 
 @app.post("/api/marketplace/logout")
 async def marketplace_logout():
-    return await login.logout()
+    try:
+        return await login.logout()
+    except sdk.SdkFailed as e:
+        _fail(422, e.message)
+
+
+_SYNC = asyncio.Lock()
+
+
+@app.post("/api/marketplace/sync")
+async def marketplace_sync(restore: bool = False):
+    """the author's listed effects into the library; `restore` also brings back the ones deleted here"""
+    async with _SYNC:
+        try:
+            data = await sdk.run(["--restore"] if restore else [], module="tonefx_studio.publication_sync", timeout=180)
+        except sdk.SdkFailed as e:
+            _fail(422, e.message)
+    if not data.get("ok"):
+        _fail(422, sdk.failed(data))
+    return data
 
 
 @app.get("/api/extras")

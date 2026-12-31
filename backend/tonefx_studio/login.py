@@ -72,9 +72,12 @@ async def session() -> dict:
     if not data.get("ok"):
         return {"signed_in": False}
     return {"signed_in": True, "name": data.get("name"), "canPublish": bool(data.get("canPublish")),
+            "canVerified": bool(data.get("canVerified")), "emailConfirmed": bool(data.get("emailConfirmed")),
             "fwDev": bool(data.get("fwDev"))}
 
 
 async def logout() -> dict:
     data = await sdk.run(["logout"], timeout=60)
+    if not data.get("ok"):
+        raise sdk.SdkFailed(sdk.failed(data))
     return {"removed": bool(data.get("removed"))}

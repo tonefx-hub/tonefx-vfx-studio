@@ -203,7 +203,7 @@ class Assistant:
         await run.emit({"t": "file", "file": "manifest.json", "source": (d / "manifest.json").read_text(encoding="utf-8")})
         last = next((e for e in reversed(run.events) if e["t"] == "build"), None)
         await run.emit({"t": "final", "ok": run.status == "done" and bool(last and last.get("ok")),
-                        "name": m.get("title") or run.pid, "knobs": [p["name"] for p in params.read(src)],
+                        "name": m.get("title") or run.pid, "knobs": [p["name"] for p in params.view(src)[0]],
                         "summary": (run.said[-1].strip()[:600] if run.said else None), "errors": (last or {}).get("errors", []),
                         "seconds": round(time.time() - run.created, 1), "stage": (last or {}).get("stage")})
         if run.last_report:

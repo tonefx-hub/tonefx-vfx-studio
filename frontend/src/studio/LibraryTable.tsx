@@ -16,7 +16,7 @@ export function LibraryTable({ list, open, remove }: {
 }) {
   if (!list.length) return (
     <div className="border border-outline rounded-lg bg-surface-container-low p-8 text-center text-xs font-code text-on-surface-container-low">
-      Nenhum efeito ainda. Crie o primeiro com “Crie usando Inteligência Artificial” ou conecte seu agente via MCP.
+      Nenhum efeito ainda. Crie o primeiro com “Crie usando Inteligência Artificial”, importe um .zip ou conecte seu agente via MCP.
     </div>
   )
   return (
@@ -41,6 +41,9 @@ export function LibraryTable({ list, open, remove }: {
                   <span className={`w-2 h-2 rounded-full ${dot(p)}`}></span>
                   <span className="font-bold">{p.title}</span>
                   {p.template && <span className="text-[10px] text-on-surface-container-low font-normal">{p.template}</span>}
+                  {p.market && <span title={p.market.changed ? 'O código daqui é diferente do publicado' : 'Igual ao publicado'}
+                    className="px-1.5 py-0.5 rounded text-[10px] font-normal bg-success/10 text-success border border-success/30 whitespace-nowrap">
+                    {p.market.channel === 'community' ? 'Community' : 'Verified'} v{p.market.version}{p.market.changed && ' · alterado aqui'}</span>}
                 </div>
               </td>
               <td className="p-3 text-on-surface-container-low">{p.id}</td>

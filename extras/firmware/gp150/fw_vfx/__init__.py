@@ -11,5 +11,5 @@
   docs/         vfx.md (current), gp180.md (the GP-180 map and state), vfx-historico.md (v1 to v4, removed from the code)
 
 The public specification, guide, lessons learned and kit (packer, upload, SDK, examples) live in their own repository, the official
-source: https://github.com/ricardojlrufino/vfx-guitar-plugin-spec
+source: https://github.com/tonefx-hub/vfx-guitar-plugin-spec
 """

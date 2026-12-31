@@ -2,7 +2,7 @@
 
 Estúdio local para criar, compilar, ouvir, enviar ao pedal e publicar efeitos de guitarra (formato VFX) para
 pedaleiras multi-efeito. Roda no seu computador (Linux; Windows ainda não verificado). Por trás está o
-[ToneFX VFX Effects SDK](https://github.com/ricardojlrufino/tonefx-vfx-effects-sdk): o estúdio só mostra e aciona
+[ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): o estúdio só mostra e aciona
 o que o SDK faz, por `vfx-sdk <comando> --json`.
 
 ## Instalar e rodar
@@ -27,13 +27,22 @@ Os efeitos ficam em `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux
 ## O que faz
 
 - **Efeitos:** criar a partir de um modelo, editar o C e o `manifest.json`, salvar (Ctrl+S).
+- **Importar efeito (.zip):** cria um efeito a partir de um `.zip` com `effect.c` e `manifest.json` (até 8 MB), como o exportado
+  pelo fx-studio ou uma pasta de efeito do SDK. O efeito recebe um id novo. O código precisa usar `vfx_effect.h`: projetos na
+  interface antiga (`gp150_module.h`, `vfx1_module.h`) e pacotes de módulos binários são recusados, porque o SDK não os compila.
+- **Sincronizar com o marketplace:** ao abrir a biblioteca (ou em **Sincronizar**), traz os efeitos que você publicou, com o
+  código. Uma versão mais nova só substitui o código local se ele não foi editado. O que você apaga aqui só volta pelo botão.
 - **Compilar** (Ctrl+B), **Verificar** e **Testar** (emulador do pedal), pelo SDK.
 - **Teste:** o SDK renderiza o efeito (com os knobs) sobre um trecho de guitarra: os exemplos do SDK ou um WAV de 48 kHz seu.
 - **Knobs:** editados na aba Parâmetros; ficam no bloco `params[]` do código C, que o SDK lê.
-- **Publicar:** conferir o que será enviado e mandar para a revisão do marketplace, com a conta do SDK (`vfx-sdk login`).
+- **Publicar:** escolher **Community** (publicação imediata) ou **Verified** (revisão/verificação), com a conta do SDK (`vfx-sdk login`). O destino fica salvo no rascunho; **Simular envio** permite conferir o fluxo antes de enviar.
 - **IA:** o Claude Code trabalha na pasta do workspace, com o guia do SDK, e compila e testa antes de terminar.
 
 O estúdio não tem login próprio: ele só atende em `localhost` e recusa pedidos de outros sites. Não o exponha na rede.
+
+A aba **Publicação** acompanha a versão no ar e os envios Verified, incluindo decisões e motivos de recusa.
+Permite retirar um envio em revisão ou tirar o efeito da vitrine. O histórico da Community fica preservado
+no workspace a partir das versões consultadas pelo Studio; os envios Verified são recuperados do marketplace.
 
 ## Conectar um agente por MCP
 

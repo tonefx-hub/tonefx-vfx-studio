@@ -9,9 +9,9 @@ import urllib.error
 import urllib.request
 
 PACKAGE = "tonefx-vfx-sdk"
-REPOSITORY = "https://github.com/ricardojlrufino/tonefx-vfx-effects-sdk"
+REPOSITORY = "https://github.com/tonefx-hub/tonefx-vfx-effects-sdk"
 REQUIREMENT = f"{PACKAGE}[emu,preview,pedal] @ git+{REPOSITORY}@main"
-COMMITS = "https://api.github.com/repos/ricardojlrufino/tonefx-vfx-effects-sdk/commits/main"
+COMMITS = "https://api.github.com/repos/tonefx-hub/tonefx-vfx-effects-sdk/commits/main"
 
 
 def installed_revision():

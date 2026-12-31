@@ -22,9 +22,10 @@ const store = {
 
 const card = 'bg-surface-container border border-outline rounded-lg p-3.5'
 
-export function TestPanel({ pid, manifest, beforeRender, onSettings }: {
+export function TestPanel({ pid, manifest, beforeRender, onSettings, processRequest }: {
   pid: string; manifest: Manifest; sdk: Sdk | null; beforeRender: () => Promise<boolean>; onBuild: (r: Report) => void
   onSettings: (settings: TestSettings) => void
+  processRequest: number
 }) {
   const [recs, setRecs] = useState<Recording[]>([])
   const [rec, setRec] = useState<Recording | null>(null)
@@ -41,6 +42,7 @@ export function TestPanel({ pid, manifest, beforeRender, onSettings }: {
   const queued = useRef(false)
   const autoPlay = useRef(false)
   const wantRender = useRef(false)
+  const processedRequest = useRef(0)
   const [playToken, setPlayToken] = useState(0)
   useEffect(() => { onSettings({ knobs, recording: rec?.id ?? null }) }, [knobs, rec?.id, onSettings])
 
@@ -76,6 +78,13 @@ export function TestPanel({ pid, manifest, beforeRender, onSettings }: {
     } catch (e) { setErr((e as Error).message); autoPlay.current = false }
     setBusy(false)
   }, [rec, busy, beforeRender, pid, knobs, tail])
+
+  // Wait for the clip to load if needed; render() queues the request when audio is already processing.
+  useEffect(() => {
+    if (!rec || processRequest === processedRequest.current) return
+    processedRequest.current = processRequest
+    void render()
+  }, [processRequest, rec, render])
 
   // re-render shortly after a knob moves; one render at a time, the latest settings win
   const first = useRef(true)

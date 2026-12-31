@@ -30,12 +30,15 @@ monaco.editor.defineTheme('fxs-dark', {
   },
 })
 
-// the knobs and ABI arguments, always worth offering
+// what init() and process() receive (vfx_effect.h), always worth offering
 const ABI = [
-  { name: 'knobs', doc: 'const float knobs[15]: knobs[p.idx] é o parâmetro p do manifesto' },
-  { name: 'nframes', doc: 'frames neste bloco (64), estéreo intercalado L,R' },
-  { name: 'enabled', doc: '*enabled == 0: bloco em bypass, io tem que sair como entrou' },
-  { name: 'beat_ms', doc: '*beat_ms = 60000 / BPM' },
+  { name: 'io->io', doc: 'io->frames frames estéreo intercalados L,R; processe no lugar' },
+  { name: 'io->frames', doc: 'frames neste bloco (até 64)' },
+  { name: 'io->knobs', doc: 'io->knobs[i] é o valor de params[i]' },
+  { name: 'io->enabled', doc: '0: bloco em bypass; a saída volta a ser a entrada em até um bloco' },
+  { name: 'io->beat_ms', doc: '60000 / BPM' },
+  { name: 'env->rate', doc: 'taxa de amostragem (no init): guarde no estado, não escreva 48000' },
+  { name: 'env->buffer_bytes', doc: 'bytes do buffer concedido (no init), entre .buffer_min e .buffer_size' },
 ]
 
 function registerSdk(sdk: Sdk) {
@@ -56,9 +59,9 @@ function registerSdk(sdk: Sdk) {
       }))
       for (const a of ABI) items.push({ label: a.name, kind: K.Variable, documentation: a.doc, insertText: a.name, range })
       items.push({
-        label: 'VFX1_SRAM buffer', kind: K.Snippet, range,
-        documentation: 'buffer grande na SDRAM do slot (não é zerado: limpe no Init)',
-        insertText: 'static float VFX1_SRAM ${1:buf}[${2:48000}];',
+        label: 'knob', kind: K.Snippet, range,
+        documentation: 'um knob em params[]: aparece no pedal e na aba Parâmetros',
+        insertText: '{ .name = "${1:Mix}", .min = ${2:0}, .max = ${3:100}, .step = ${4:1}, .def = ${5:50}, .unit = ${6:VFX_PERCENT} },',
         insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       })
       return { suggestions: items }

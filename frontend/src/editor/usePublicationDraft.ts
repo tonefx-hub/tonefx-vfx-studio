@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type PublicationDetails } from '../api'
 
 type Draft = Omit<PublicationDetails, 'price' | 'promo_price'> & { price: string; promo_price: string }
-const empty: Draft = { price: '0', promo_price: '', description: '', license: null, video: '', cover: null, knob_defaults: true, tested_on_device: false }
+const empty: Draft = { channel: 'community', price: '0', promo_price: '', description: '', license: null, video: '', cover: null, knob_defaults: true, tested_on_device: false }
 const key = (pid: string) => `tonefx.publish.draft.${pid}`
 function read(pid: string): Draft | null {
   try {

@@ -27,7 +27,7 @@ export function CodeActions({ aiActive, building, onBuild, onPublish }: { aiActi
         <span className="material-symbols-outlined text-base text-secondary">storefront</span><span>Publicar</span>
       </button>
       <button type="button" onClick={onBuild} disabled={building || aiActive}
-        title="Verificar o código e compilar o efeito para os pedais (Ctrl+B)"
+        title="Compilar o efeito e processar o áudio selecionado na aba Teste (Ctrl+B)"
         className="inline-flex items-center gap-2 px-3.5 py-1 bg-primary hover:bg-blue-600 active:scale-95 disabled:opacity-60 disabled:pointer-events-none text-white font-label text-label-md font-semibold rounded shadow-sm transition-colors duration-100">
         <span className="material-symbols-outlined text-base">{building ? 'progress_activity' : 'play_circle'}</span>
         <span>{building ? 'Compilando…' : 'Build e testar'}</span>

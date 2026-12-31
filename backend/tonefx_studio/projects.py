@@ -3,7 +3,9 @@ used (manifest with knobs, source, last report); the SDK stays the only thing th
 
 The effect's id is its folder name. Its title, the knobs and the source live in the folder: the title in manifest.json
 (under "title"), the knobs in the C source (params.py)."""
+import hashlib
 import json
+import os
 import re
 import shutil
 import time
@@ -110,13 +112,72 @@ def save_report(pid: str, rep: dict) -> dict:
     return rep
 
 
+# ---- the marketplace: what the last sync saw listed of each effect (publication_sync.py), and what was deleted here since
+
+def _load_home(name: str, kind):
+    try:
+        data = json.loads((HOME / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return kind()
+    return data if isinstance(data, kind) else kind()
+
+
+def _save_home(name: str, data) -> None:
+    HOME.mkdir(parents=True, exist_ok=True)
+    tmp = HOME / (name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, HOME / name)
+
+
+def load_market() -> dict:
+    return {k: v for k, v in _load_home("marketplace.json", dict).items() if isinstance(v, dict)}
+
+
+def save_market(state: dict) -> None:
+    _save_home("marketplace.json", state)
+
+
+def load_removed() -> set:
+    return {x for x in _load_home("marketplace-removed.json", list) if isinstance(x, str)}
+
+
+def save_removed(pubids: set) -> None:
+    _save_home("marketplace-removed.json", sorted(pubids))
+
+
+def publication_of(pid: str) -> str | None:
+    try:
+        pubid = json.loads((folder(pid) / "publication.json").read_text(encoding="utf-8"))["id"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return pubid if isinstance(pubid, str) else None
+
+
+def source_sha(pid: str) -> str:
+    """of the text the SDK publishes for this effect"""
+    from tonefx_vfx.package import source_text
+    d = folder(pid)
+    return hashlib.sha256(source_text(str(d), _read_manifest(d).get("sources") or ["effect.c"]).encode("utf-8")).hexdigest()
+
+
+def market_view(pid: str, record: dict | None) -> dict | None:
+    if not record or record.get("pubId") != publication_of(pid):
+        return None
+    try:
+        changed = bool(record.get("sha")) and source_sha(pid) != record["sha"]
+    except Exception:                                   # a source that cannot be read must not hide the library
+        changed = False
+    return {"version": record.get("version"), "channel": record.get("channel"), "changed": changed}
+
+
 # ---- the effect as the screens see it
 
 def manifest_view(pid: str, d: Path) -> dict:
     m = _read_manifest(d)
     src = (d / (m.get("sources") or ["effect.c"])[0]).read_text(encoding="utf-8")
+    knobs, unreadable = params.view(src)
     return {"name": m.get("title") or pid, "id": m.get("id", ""), "menu": "", "sources": m.get("sources", ["effect.c"]),
-            "cost": "auto", "params": params.read(src), "description": m.get("description"),
+            "cost": "auto", "params": knobs, "params_error": unreadable, "description": m.get("description"),
             "origin": m.get("origin")}
 
 
@@ -135,10 +196,10 @@ def summary(pid: str, d: Path) -> dict:
 def list_effects() -> list[dict]:
     if not effects_dir().is_dir():
         return []
-    rows = []
+    rows, market = [], load_market()
     for d in effects_dir().iterdir():
         if d.is_dir() and (d / "manifest.json").is_file() and NAME.match(d.name):
-            rows.append(summary(d.name, d))
+            rows.append({**summary(d.name, d), "market": market_view(d.name, market.get(d.name))})
     return sorted(rows, key=lambda r: r["updated"], reverse=True)
 
 
@@ -180,6 +241,17 @@ async def create(title: str, template: str, pedal: str | None = None, block: str
     return get(pid)
 
 
+async def create_from(title: str, source: str, fields: dict) -> dict:
+    """a new effect with code that already exists (an import); `fields` go into manifest.json, the id is a new one of the SDK"""
+    pid = (await create(title, "blank"))["id"]
+    d = folder(pid)
+    m = _read_manifest(d)
+    m.update(fields, template="import", sources=["effect.c"])
+    (d / "effect.c").write_text(source, encoding="utf-8")
+    (d / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return get(pid)
+
+
 def save(pid: str, *, title: str | None = None, manifest: dict | None = None, source: str | None = None) -> dict:
     d = folder(pid)
     m = _read_manifest(d)
@@ -190,10 +262,17 @@ def save(pid: str, *, title: str | None = None, manifest: dict | None = None, so
             raise BadRequest("the source is larger than %d KB" % (MAX_SOURCE >> 10))
     text = source if source is not None else src_path.read_text(encoding="utf-8")
     if manifest is not None:
-        try:
-            text = params.write(text, manifest.get("params") or [])
-        except params.ParamError as e:
-            raise BadRequest(str(e))
+        # the knobs live in the C: a list changed in the source sent now wins; otherwise the ones edited on the screen are written
+        # into it. No "params" in the manifest means "leave them"
+        before, _ = params.view(src_path.read_text(encoding="utf-8"))
+        now, unreadable = params.view(text)
+        if manifest.get("params") is not None and now == before and manifest["params"] != now:
+            if unreadable:
+                raise BadRequest("the knobs cannot be changed here: %s" % unreadable)
+            try:
+                text = params.write(text, manifest["params"])
+            except params.ParamError as e:
+                raise BadRequest(str(e))
         if manifest.get("description") is not None:
             m["description"] = manifest["description"]
         if manifest.get("origin") is not None:
@@ -209,6 +288,9 @@ def save(pid: str, *, title: str | None = None, manifest: dict | None = None, so
 
 def delete(pid: str) -> None:
     d = folder(pid)
+    pubid = publication_of(pid)
+    if pubid:                                           # the automatic sync does not bring back what was deleted on purpose
+        save_removed(load_removed() | {pubid})
     shutil.rmtree(d)
     for sub in ("dist", "build", "build/preview"):
         base = WORKSPACE / sub

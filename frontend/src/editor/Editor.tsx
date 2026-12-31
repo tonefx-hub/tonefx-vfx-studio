@@ -32,6 +32,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   const [errs, setErrs] = useState<FieldError[]>([])
   const [report, setReport] = useState<Report | null>(null)
   const [building, setBuilding] = useState(false)
+  const [processRequest, setProcessRequest] = useState(0)
   const [details, setDetails] = useState(false)
   const [cursor, setCursor] = useState<[number, number]>([1, 1])
   const [tab, setTab] = useState<Tab>('params')
@@ -106,9 +107,14 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
     setStatus('saving')
     try {
       const x = await api.save(id, { source: dirty.source ? source : undefined, manifest: dirty.manifest ? manifest! : undefined })
-      setDirty(d => ({ source: d.source && live.current.source !== source, manifest: d.manifest && live.current.manifest !== manifest }))
+      // o que foi digitado enquanto salvava continua por salvar (visto antes de trocar o estado)
+      const sameSource = live.current.source === source, sameManifest = live.current.manifest === manifest
+      setDirty(d => ({ source: d.source && !sameSource, manifest: d.manifest && !sameManifest }))
       setErrs([])
       setP(x)
+      // os knobs moram no C e o servidor mantém os dois lados iguais: pega o que mudou lá, sem apagar o que foi digitado agora
+      if (sameSource) setSource(x.source)
+      if (sameManifest && !x.manifest.params_error) setManifest(x.manifest)
       setStatus('saved')
       return true
     } catch (e) {
@@ -130,7 +136,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
     return () => clearTimeout(t)
   }, [source, manifest, dirty, save])
 
-  // Build e testar: verifica e compila pelo SDK; um build que passa leva à aba Teste
+  // Build e testar: compile first, then open Teste and process its selected clip.
   const build = useCallback(async () => {
     if (building || aiActive) return
     if (!(await save())) return
@@ -139,7 +145,10 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
       const r = await api.build(id)
       setReport(r)
       setP(await api.project(id))
-      if (r.ok) setMode('test')
+      if (r.ok) {
+        setMode('test')
+        setProcessRequest(request => request + 1)
+      }
     } catch (e) { setErr((e as Error).message) }
     setBuilding(false)
   }, [id, save, building, aiActive])
@@ -227,6 +236,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
           <div className={`flex-1 min-h-0 overflow-y-auto p-4 bg-surface-container-low ${mode === 'test' ? '' : 'hidden'}`}>
             <fieldset className="plain" disabled={aiActive}>
               <TestPanel pid={id} manifest={manifest} sdk={sdk} beforeRender={save}
+                processRequest={processRequest}
                 onSettings={setTestSettings}
                 onBuild={r => { setReport(r); api.project(id).then(setP) }} />
             </fieldset>

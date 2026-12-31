@@ -57,7 +57,7 @@ def load(pid: str) -> dict:
         data = json.loads((folder / "publish.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
         data = {}
-    data = {**{"description": "", "price": 0, "license": None, "video": "", "knob_defaults": True, "tested_on_device": False}, **data}
+    data = {**{"channel": "community", "description": "", "price": 0, "license": None, "video": "", "knob_defaults": True, "tested_on_device": False}, **data}
     data["promo_price"] = data.pop("promoPrice", None)
     cover = folder / "cover.webp"
     data["cover"] = "data:image/webp;base64," + base64.b64encode(cover.read_bytes()).decode() if cover.is_file() and not cover.is_symlink() and cover.stat().st_size <= COVER_MAX else None
@@ -85,7 +85,7 @@ def save(pid: str, details: dict):
         previous = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         previous = {}
-    fields = {key: details[key] for key in ("description", "price", "license", "knob_defaults", "tested_on_device") if key in details}
+    fields = {key: details[key] for key in ("channel", "description", "price", "license", "knob_defaults", "tested_on_device") if key in details}
     fields["video"] = video
     promo = details.get("promo_price")
     fields["promoPrice"] = round(promo, 2) if promo is not None else None

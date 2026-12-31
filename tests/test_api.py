@@ -134,6 +134,47 @@ def test_params_block_round_trip():
     assert again == p
 
 
+def test_every_sdk_template_opens_and_keeps_its_flags():
+    from importlib.resources import files
+    from pathlib import Path
+    sources = sorted(Path(str(files("tonefx_vfx"))).glob("templates/*/effect.c"))
+    assert any(s.parent.name == "delay" for s in sources)
+    for path in sources:
+        src = path.read_text(encoding="utf-8")
+        p = params.read(src)
+        assert p and params.write(src, p) == src, path                      # nothing edited: the very same text
+        p[0]["default"] = p[0]["min"]
+        out = params.write(src, p)
+        assert params.read(out) == p and out.count("VFX_") == src.count("VFX_"), path
+
+
+def test_knobs_are_edited_from_either_side(client):
+    pid = client.post("/api/projects", json={"title": "Two sides", "template": "delay"}, headers=MARK).json()["id"]
+    url = f"/api/projects/{pid}"
+    try:
+        p = client.get(url).json()
+        m = p["manifest"]
+        time = next(k for k in m["params"] if k["name"] == "Time")
+        assert (time["min"], time["max"]) == (10, 900)                      # MIN_MS and MAX_MS in the C
+        time["default"] = 450
+        saved = client.put(url, json={"manifest": m}, headers=MARK).json()
+        assert ".max = MAX_MS" in saved["source"] and "VFX_BUFFER_LIMITED" in saved["source"] and ".def = 450" in saved["source"]
+        # a manifest that says nothing about the knobs leaves them
+        kept = client.put(url, json={"manifest": {"description": {"pt": "x"}}}, headers=MARK).json()
+        assert kept["source"] == saved["source"] and len(kept["manifest"]["params"]) == len(m["params"])
+        # the list changed in the source wins over the older one the screen still had
+        src = saved["source"].replace(".def = 450", ".def = 600")
+        both = client.put(url, json={"source": src, "manifest": m}, headers=MARK).json()
+        assert both["source"] == src and next(k for k in both["manifest"]["params"] if k["name"] == "Time")["default"] == 600
+        # code half typed is saved and opened; only the knobs wait
+        half = client.put(url, json={"source": src.replace(".def = 600", ".def = ")}, headers=MARK)
+        assert half.status_code == 200 and half.json()["manifest"]["params_error"]
+        assert client.get(url).status_code == 200
+        assert client.put(url, json={"manifest": m}, headers=MARK).status_code == 422
+    finally:
+        client.delete(url, headers=MARK)
+
+
 def test_assistant_stream_becomes_the_screens_events():
     run = ai.Run("r-test", "soft-drive", "make it softer", followup=False)
     names, cmds = {}, {}
@@ -202,3 +243,16 @@ def test_pedals_come_from_the_sdk_and_an_effect_takes_its_slot(client):
     assert ".block = VFX_DRIVE" in src
     assert client.post(f"/api/projects/{pid}/build", headers=MARK).json()["ok"] is True
     client.delete(f"/api/projects/{pid}", headers=MARK)
+
+
+def test_marketplace_logout_reports_what_the_sdk_did(client, monkeypatch):
+    answer = {"ok": True, "removed": True}
+
+    async def run(args, **kwargs):
+        assert args == ["logout"]
+        return answer
+    monkeypatch.setattr("tonefx_studio.login.sdk.run", run)
+    assert client.post("/api/marketplace/logout", headers=MARK).json() == {"removed": True}
+    answer = {"ok": False, "error": "could not remove the sign-in"}
+    refused = client.post("/api/marketplace/logout", headers=MARK)
+    assert refused.status_code == 422 and refused.json()["detail"]["message"] == "could not remove the sign-in"

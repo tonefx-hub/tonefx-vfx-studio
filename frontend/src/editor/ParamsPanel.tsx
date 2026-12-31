@@ -42,6 +42,7 @@ export function ParamsPanel({ m, set, errs, sdk }: { m: Manifest; set: (m: Manif
         </div>
         <p className="text-body-sm text-on-surface-container-low">
           Os knobs aparecem no pedal e chegam ao código em <code>knobs[i]</code>, na ordem daqui. Nomes de até {lim?.names.param ?? 11} caracteres.</p>
+        {m.params_error && <p className="text-xs font-code text-warning">Não consegui ler os knobs do código: {m.params_error}. Corrija o <code>params[]</code> no C.</p>}
         {fe(errs, 'params') && <p className="text-xs font-code text-error">{fe(errs, 'params')}</p>}
       </div>
 

@@ -39,6 +39,9 @@ assistant finds Claude Code installed either way, `claude.exe` or the `claude.cm
 
 If port 8160 is taken, use `tonefx-studio --port 8161`.
 
+`tonefx-studio --window` opens the studio in a window of its own, without tabs or address bar, and stops it when the window is
+closed. It uses the Chrome, Edge or Chromium already installed; without one, the studio opens in the default browser.
+
 To work on the interface: `cd frontend && npm run dev` (page on :5173, the API stays on :8160).
 
 When started with `tonefx-studio`, the studio compares the installed SDK with the commit published on `main` and, if there is a

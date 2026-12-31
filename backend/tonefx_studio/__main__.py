@@ -13,6 +13,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=int(os.environ.get("TONEFX_STUDIO_PORT", "8160")))
     ap.add_argument("--workspace", help="the folder of effects (default: the studio's own, see config.py)")
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
+    ap.add_argument("--window", action="store_true", help="open in a window of its own; closing it stops the studio")
     ap.add_argument("--no-sdk-update", action="store_true", default=os.environ.get("TONEFX_STUDIO_AUTO_UPDATE_SDK") == "0",
                     help="use the installed SDK without checking for updates")
     ap.add_argument("--lan", action="store_true",
@@ -20,6 +21,8 @@ def main(argv=None):
                          "can use your marketplace account and AI: share it only with yourself")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
+    if a.window and (a.lan or a.no_open):
+        ap.error("--window does not go with --lan or --no-open")
     if not a.no_sdk_update:
         from .sdk_updates import ensure_latest
         try:
@@ -50,6 +53,9 @@ def main(argv=None):
               "a chave muda a cada início; não a compartilhe com ninguém." % (__version__, WORKSPACE, url), flush=True)
     else:
         print("ToneFX VFX Studio %s — workspace: %s\nopen %s  (Ctrl+C stops it)" % (__version__, WORKSPACE, url), flush=True)
+    if a.window:
+        from .window import run
+        return run(a.host, a.port, url)
     if not a.no_open and not a.lan:
         webbrowser.open(url)
     uvicorn.run("tonefx_studio.app:app", host=a.host, port=a.port, log_level="info")

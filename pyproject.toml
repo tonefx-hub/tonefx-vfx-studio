@@ -7,7 +7,7 @@ name = "tonefx-vfx-studio"
 version = "0.1.0"
 description = "ToneFX VFX Studio: write, build, hear and publish guitar effects for multi-effects pedals (Linux and Windows)"
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "AGPL-3.0-or-later" }
 requires-python = ">=3.10"
 # Startup checks main for SDK updates; no fixed SDK commit is required.
 dependencies = [

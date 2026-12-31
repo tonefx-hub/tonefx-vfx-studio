@@ -20,7 +20,7 @@ def build(host: str, port: int) -> bytes:
         "long_description": "Conecta o Claude Desktop ao Studio neste computador. Mantenha o Studio aberto durante o uso. A publicação dos efeitos é feita na interface do Studio.",
         "author": {"name": "ToneFX", "url": "https://tonefx-hub.com"},
         "homepage": "https://tonefx-hub.com",
-        "license": "MIT",
+        "license": "AGPL-3.0-or-later",
         "server": {
             "type": "node",
             "entry_point": "server/connector.cjs",

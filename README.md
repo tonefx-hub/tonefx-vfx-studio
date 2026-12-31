@@ -92,3 +92,14 @@ pip install -e ".[dev]" && pytest
 ```
 
 Os testes usam um diretório temporário para o estúdio e não tocam no seu workspace nem na sua conta.
+
+## Licença
+
+Copyright (C) 2026 Ricardo JL Rufino
+
+Este projeto usa a [GNU Affero General Public License v3.0 ou posterior](LICENSE) (`AGPL-3.0-or-later`). Você pode usar, estudar,
+modificar e redistribuir o código. Se distribuir um programa que contenha este código ou partes dele, modificado ou não, precisa
+entregar o código-fonte completo sob a mesma licença. Se modificar o programa e deixar outras pessoas usá-lo pela rede, precisa
+oferecer a elas o código-fonte da sua versão.
+
+Os efeitos que você cria com o estúdio são seus: a licença do estúdio não se aplica a eles. O SDK, instalado à parte, é MIT.

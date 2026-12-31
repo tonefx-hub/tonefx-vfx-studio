@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -13,6 +14,26 @@ from . import params, projects
 from .config import AI_CONFIG, WORKSPACE
 
 MODEL = os.environ.get("TONEFX_STUDIO_MODEL", "")          # empty: the default of the account
+
+
+def claude_command() -> str:
+    """how to start the CLI. Windows does not find claude.cmd (npm) by the bare name, only claude.exe: give it the full path"""
+    return (shutil.which("claude") or "claude") if sys.platform == "win32" else "claude"
+
+
+def stop(proc) -> None:
+    """end the CLI. Through claude.cmd the CLI is a child of cmd.exe, and Windows does not end children with their parent"""
+    if sys.platform == "win32" and getattr(proc, "pid", None):
+        try:
+            done = subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=10)
+            if done.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        proc.terminate()
+    except ProcessLookupError:
+        pass
 
 
 class Run:
@@ -79,14 +100,15 @@ class Assistant:
             return False
         run.status = "cancelled"
         if run.proc and run.proc.returncode is None:
-            run.proc.terminate()
+            stop(run.proc)
         return True
 
     # ---- the run
 
     def _args(self, run: Run) -> list[str]:
-        task = self._task(run)
-        return ["claude", "-p", task, "--output-format", "stream-json", "--verbose",
+        # On Windows the request goes through stdin: a .cmd cuts an argument at the first line break and expands % in it
+        task = [] if sys.platform == "win32" else [self._task(run)]
+        return [claude_command(), "-p", *task, "--output-format", "stream-json", "--verbose",
                 "--permission-mode", "acceptEdits",
                 "--tools", "Read", "Edit", "Write", "Glob", "Grep", "Bash",
                 "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep", "Bash(vfx-sdk *)"] + (["--model", MODEL] if MODEL else [])
@@ -102,6 +124,8 @@ class Assistant:
         env["CLAUDE_CONFIG_DIR"] = str(AI_CONFIG)
         here = Path(sys.executable).parent
         env["PATH"] = os.pathsep.join([str(here), str(here / "Scripts"), env.get("PATH", "")])
+        env["PYTHONUTF8"] = "1"                   # what vfx-sdk prints to the CLI is read back as UTF-8
+        env.pop("PYTHONIOENCODING", None)
         return env
 
     async def _execute(self, run: Run):
@@ -110,10 +134,19 @@ class Assistant:
         await run.emit({"t": "init", "model": MODEL or "conta padrão"})
         names: dict[str, str] = {}
         cmds: dict[str, str] = {}
+        given = self._task(run).encode("utf-8") if sys.platform == "win32" else None
         try:
             run.proc = await asyncio.create_subprocess_exec(
                 *self._args(run), cwd=str(WORKSPACE), env=self._env(),
-                stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                stdin=asyncio.subprocess.PIPE if given else asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            if given:
+                try:
+                    run.proc.stdin.write(given)
+                    await run.proc.stdin.drain()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass                          # it ended before reading: its exit code and stderr say why
+                run.proc.stdin.close()
             err_task = asyncio.create_task(run.proc.stderr.read())
             async for raw in run.proc.stdout:
                 line = raw.decode("utf-8", "replace").strip()

@@ -1,7 +1,7 @@
 # ToneFX VFX Studio
 
 A local studio to create, build, hear and publish guitar effects (VFX format) for multi-effects pedals. It runs on your own
-computer (Linux; Windows not verified yet). Underneath is the
+computer, on Linux or Windows. Underneath is the
 [ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): the studio only shows and drives what the SDK
 does, through `vfx-sdk <command> --json`.
 
@@ -11,6 +11,8 @@ The interface is in Portuguese; the button names below are quoted as they appear
 
 ## Install and run
 
+On Linux:
+
 ```sh
 git clone https://github.com/tonefx-hub/tonefx-vfx-studio.git && cd tonefx-vfx-studio
 python3 -m venv .venv && . .venv/bin/activate
@@ -18,6 +20,22 @@ pip install -e ".[dev]"          # installs the SDK with the emulator, preview a
 cd frontend && npm install && npm run build && cd ..
 tonefx-studio                    # opens http://localhost:8160
 ```
+
+On Windows, in PowerShell, with [Python](https://www.python.org/downloads/windows/) 3.10 or newer,
+[Git for Windows](https://git-scm.com/download/win) and [Node.js](https://nodejs.org/) installed:
+
+```powershell
+git clone https://github.com/tonefx-hub/tonefx-vfx-studio.git
+cd tonefx-vfx-studio
+py -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+cd frontend; npm install; npm run build; cd ..
+.venv\Scripts\tonefx-studio
+```
+
+Clone into a short path, such as `C:\Users\you\tonefx-vfx-studio`: in a very deep folder Windows cannot load some of the
+libraries (`DLL load failed ... filename or extension is too long`). Git is also what installs and updates the SDK. The AI
+assistant finds Claude Code installed either way, `claude.exe` or the `claude.cmd` of npm.
 
 If port 8160 is taken, use `tonefx-studio --port 8161`.
 
@@ -113,10 +131,11 @@ tests/                   the API against the real SDK (builds, tests and renders
 ## Tests
 
 ```sh
-pip install -e ".[dev]" && pytest
+pip install -e ".[dev]" && pytest          # Windows: .venv\Scripts\python -m pytest
 ```
 
-The tests use a temporary folder for the studio and touch neither your workspace nor your account.
+The tests use a temporary folder for the studio and touch neither your workspace nor your account. On Windows, pytest may print
+`Windows fatal exception: access violation` from inside unicorn (the emulator): the library handles it and the tests go on.
 
 ## License
 

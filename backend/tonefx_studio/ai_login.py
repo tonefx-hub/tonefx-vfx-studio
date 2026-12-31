@@ -3,7 +3,7 @@ import asyncio
 import re
 from urllib.parse import urlsplit
 
-from .ai import ASSISTANT
+from .ai import ASSISTANT, claude_command, stop
 from .config import AI_CONFIG
 
 URL = re.compile(r"https://[^\s\x00-\x20\x7f\x1b<>\"']+")
@@ -32,7 +32,7 @@ class ClaudeLogin:
         try:
             AI_CONFIG.mkdir(parents=True, exist_ok=True)
             self.proc = await asyncio.create_subprocess_exec(
-                "claude", "auth", "login", env=ASSISTANT._env(),
+                claude_command(), "auth", "login", env=ASSISTANT._env(),
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT)
         except OSError:
@@ -65,7 +65,7 @@ class ClaudeLogin:
         except asyncio.TimeoutError:
             self.state, self.error = "failed", "O login expirou. Tente novamente."
             if proc.returncode is None:
-                proc.terminate()
+                stop(proc)
                 await proc.wait()
         finally:
             self.url = None if self.state != "waiting" else self.url
@@ -89,7 +89,7 @@ class ClaudeLogin:
         if self.state == "waiting":
             self.state, self.url, self.error = "idle", None, None
             if self.proc and self.proc.returncode is None:
-                self.proc.terminate()
+                stop(self.proc)
                 await self.proc.wait()
             if self.task:
                 await self.task

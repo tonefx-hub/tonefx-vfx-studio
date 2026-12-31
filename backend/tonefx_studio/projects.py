@@ -18,7 +18,8 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")          # the SDK's rule for an
 MAX_SOURCE = 256 << 10
 MAX_MANIFEST = 64 << 10
 REPORTS = HOME / "reports"
-DIAG = re.compile(r"(?P<file>[^\s:]+\.c):(?P<line>\d+):(?P<col>\d+):\s*(?P<sev>error|warning|note):\s*(?P<msg>.*)")
+# the file name alone, as the editor knows it: the compiler prints the whole path (C:\... on Windows)
+DIAG = re.compile(r"(?P<file>[^\s:\\/]+\.c):(?P<line>\d+):(?P<col>\d+):\s*(?P<sev>error|warning|note):\s*(?P<msg>.*)")
 
 
 class NotFound(Exception):
@@ -44,6 +45,12 @@ def folder(pid: str) -> Path:
 
 def _read_manifest(d: Path) -> dict:
     return json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+
+
+def _write_text(path: Path, text: str) -> None:
+    """the same bytes on every system. Windows would turn each \\n into \\r\\n, and the \\r\\n of an imported or pasted source
+    into \\r\\r\\n, which reads back as twice the lines"""
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _slug(title: str) -> str:
@@ -236,8 +243,8 @@ async def create(title: str, template: str, pedal: str | None = None, block: str
         new_text, n = re.subn(r"\.block\s*=\s*VFX_[A-Z_0-9]+", ".block = VFX_%s" % block, text, count=1)
         if n != 1:
             raise BadRequest("the template has no .block to set")
-        src_path.write_text(new_text, encoding="utf-8")
-    (d / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _write_text(src_path, new_text)
+    _write_text(d / "manifest.json", json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     return get(pid)
 
 
@@ -247,8 +254,8 @@ async def create_from(title: str, source: str, fields: dict) -> dict:
     d = folder(pid)
     m = _read_manifest(d)
     m.update(fields, template="import", sources=["effect.c"])
-    (d / "effect.c").write_text(source, encoding="utf-8")
-    (d / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _write_text(d / "effect.c", source)
+    _write_text(d / "manifest.json", json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     return get(pid)
 
 
@@ -281,8 +288,8 @@ def save(pid: str, *, title: str | None = None, manifest: dict | None = None, so
         m["title"] = title.strip()[:80]
     if len(json.dumps(m).encode("utf-8")) > MAX_MANIFEST:
         raise BadRequest("the manifest is too large")
-    src_path.write_text(text, encoding="utf-8")
-    (d / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _write_text(src_path, text)
+    _write_text(d / "manifest.json", json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     return get(pid)
 
 

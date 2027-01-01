@@ -8,7 +8,7 @@ Capturas em `scratchpad/mobile/` (home.png, editor.png).
 
 | Tela | Problema visto | Onde |
 |---|---|---|
-| Editor | Os botões de ação ("Publicar", "Build e testar") cobrem as abas "effect.c / Código / Teste". Bug de sobreposição, não de estilo. | `editor/Editor.tsx:188` (cabeçalho do painel de código) e `editor/TopBar.tsx` |
+| Editor | Os botões de ação ("Publicar", "Build") cobrem as abas "effect.c / Código / Teste". Bug de sobreposição, não de estilo. | `editor/Editor.tsx:188` (cabeçalho do painel de código) e `editor/TopBar.tsx` |
 | Editor | Código sem quebra de linha: as linhas somem para fora da tela. | `components/CEditor.tsx` (Monaco, sem `wordWrap`) |
 | Editor | O layout só vira coluna abaixo de `lg` (`lg:flex-row`), então a página inteira rola e os painéis (Assistente / Parâmetros / Publicação) ficam empilhados no fim. | `editor/Editor.tsx:184`, `:229` |
 | Editor | "Atalho: Ctrl+B" e "UTF-8" ocupam a barra de status sem utilidade no toque. | `editor/StatusBar.tsx`, `editor/Editor.tsx:201` |
@@ -32,7 +32,7 @@ Não medido ainda: tabela da biblioteca (`studio/LibraryTable.tsx`), passos do d
 - Saída: uma tabela com a lista de problemas, para conferir o plano.
 
 **Fase 1 — cabeçalho do editor e da home.**
-- No celular, o cabeçalho do editor vira duas linhas: nome e identidade em cima; ações (Publicar, Build e testar) numa barra própria, com rolagem horizontal se faltar espaço.
+- No celular, o cabeçalho do editor vira duas linhas: nome e identidade em cima; ações (Publicar, Testar no Pedal, Build) numa barra própria, com rolagem horizontal se faltar espaço.
 - Abas de modo (effect.c / Teste) com ícone e texto curto.
 - Esconder "Atalho Ctrl+B" e "UTF-8" abaixo de `sm`.
 - "Entrar no marketplace" vira ícone com rótulo curto abaixo de `sm`.

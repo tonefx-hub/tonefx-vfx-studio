@@ -12,6 +12,7 @@ import { Shell } from '../ui/Shell'
 import { GenOverlay } from './GenOverlay'
 import { ParamsPanel } from './ParamsPanel'
 import { BuildDetails, hasDetails, StatusBar } from './StatusBar'
+import { PedalModal } from './PedalModal'
 import { PublishPanel } from './PublishPanel'
 import { TestPanel } from './TestPanel'
 import { useLive } from './useLive'
@@ -47,6 +48,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   const canMcp = useFeature('mcp')
   const [mcpOpen, setMcpOpen] = useState(false)
   const [workspace, setWorkspace] = useState('')
+  const [pedalOpen, setPedalOpen] = useState(false)
   const openMcp = () => { setMcpOpen(true); api.health().then(h => setWorkspace(h.workspace)).catch(() => undefined) }
   const live = useRef({ source, manifest, dirty })
   const locked = useRef(false)                          // IA escrevendo ou projeto sendo relido: o editor não é do usuário
@@ -176,22 +178,28 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
     return () => clearTimeout(t)
   }, [source, manifest, dirty, save, conflict])
 
-  // Build e testar: compile first, then open Teste and process its selected clip.
-  const build = useCallback(async () => {
-    if (building || aiActive) return
-    if (!(await save())) return
+  const compile = useCallback(async (): Promise<boolean> => {
+    if (building || aiActive) return false
+    if (!(await save())) return false
     setBuilding(true); setErr('')
     try {
       const r = await api.build(id)
       setReport(r)
       setP(await api.project(id))
-      if (r.ok) {
-        setMode('test')
-        setProcessRequest(request => request + 1)
-      }
-    } catch (e) { setErr((e as Error).message) }
-    setBuilding(false)
+      return r.ok
+    } catch (e) { setErr((e as Error).message); return false }
+    finally { setBuilding(false) }
   }, [id, save, building, aiActive])
+
+  // Build: compile, then open Teste and process its selected clip.
+  const build = useCallback(async () => {
+    if (!(await compile())) return
+    setMode('test')
+    setProcessRequest(request => request + 1)
+  }, [compile])
+
+  // Testar no Pedal: what goes to the pedal is always the code on the screen, so it compiles before asking for the slot.
+  const testOnPedal = async () => { if (await compile()) setPedalOpen(true) }
 
   const askAi = useCallback(async (prompt: string) => {
     setErr('')
@@ -241,6 +249,8 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
         <StudioNav active="studio" extras={false} />
       </AppHeader>
       {mcpOpen && <McpConnection workspace={workspace} effect={{ id, name: manifest.name }} onClose={() => setMcpOpen(false)} />}
+      {pedalOpen && <PedalModal pid={id} name={manifest.name} effectId={manifest.id} onClose={() => setPedalOpen(false)}
+        pedals={pedals.filter(x => x.install && report?.targets?.some(t => t.ok && t.target === x.id))} />}
       {err && <p className="px-4 py-1.5 text-xs font-code text-error bg-error/10 border-b border-error/30">{err}</p>}
 
       {conflict && <div role="alert" className="px-4 py-2 text-xs text-white bg-warning/10 border-b border-warning/40 flex flex-wrap items-center gap-3">
@@ -254,7 +264,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
       <div role="main" className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
         {/* código C */}
         <section className="flex-1 flex flex-col border-r border-outline bg-[#070a0f] min-w-0 min-h-[60vh] lg:min-h-0">
-          <div className="min-h-11 py-1 bg-surface-container-low border-b border-outline px-3 flex items-center justify-between gap-3 text-label-sm font-code text-on-surface-container-low select-none shrink-0">
+          <div className="min-h-11 py-1 bg-surface-container-low border-b border-outline px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-label-sm font-code text-on-surface-container-low select-none shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div role="tablist" aria-label="Modo" className="flex bg-surface-container p-0.5 rounded border border-outline">
                 {([['code', 'code', 'effect.c'], ['test', 'graphic_eq', 'Teste']] as [Mode, string, string][]).map(([m, icon, label]) => (
@@ -266,12 +276,12 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
               {!(agentTool && !aiActive) ? <SaveState status={status} aiActive={aiActive} onOpenAi={() => setTab('ai')} /> : <span role="status" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary/15 text-purple-300 border border-tertiary/40 text-label-sm font-code whitespace-nowrap">
                 <i className="spin" /> Agente {AGENT[agentTool] ?? 'trabalhando'}</span>}
             </div>
-            <div className="flex items-center gap-4 text-xs shrink-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               {mode === 'code' && <>
-                <span>Ln {cursor[0]}, Col {cursor[1]}</span>
+                <span className="hidden sm:inline">Ln {cursor[0]}, Col {cursor[1]}</span>
                 {!agentTool && <span className="hidden sm:inline">UTF-8</span>}
               </>}
-              <CodeActions aiActive={aiActive} building={building} onBuild={build} onPublish={() => setTab('publish')} />
+              <CodeActions aiActive={aiActive} building={building} onBuild={build} onPedal={testOnPedal} onPublish={() => setTab('publish')} />
             </div>
           </div>
 

@@ -18,19 +18,23 @@ export function NameField({ value, max, errs, onChange }: { value: string; max?:
   )
 }
 
-/** Publicar e Compilar: ficam na barra do código. */
-export function CodeActions({ aiActive, building, onBuild, onPublish }: { aiActive: boolean; building: boolean; onBuild: () => void; onPublish: () => void }) {
+/** Publicar, Testar no Pedal e Build: ficam na barra do código. */
+export function CodeActions({ aiActive, building, onBuild, onPedal, onPublish }: { aiActive: boolean; building: boolean; onBuild: () => void; onPedal: () => void; onPublish: () => void }) {
   return (
     <div className="flex items-center gap-2">
       <button type="button" onClick={onPublish} title="Publicar no marketplace (pelo SDK, com a sua conta)"
         className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-high hover:bg-outline border border-outline text-on-surface rounded text-label-md font-label transition-colors duration-100">
         <span className="material-symbols-outlined text-base text-secondary">storefront</span><span>Publicar</span>
       </button>
+      <button type="button" onClick={onPedal} disabled={building || aiActive} title="Compilar e gravar o efeito no pedal conectado por USB"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-high hover:bg-outline disabled:opacity-60 disabled:pointer-events-none border border-outline text-on-surface rounded text-label-md font-label whitespace-nowrap transition-colors duration-100">
+        <span className="material-symbols-outlined text-base text-secondary">usb</span><span>Testar no Pedal</span>
+      </button>
       <button type="button" onClick={onBuild} disabled={building || aiActive}
         title="Compilar o efeito e processar o áudio selecionado na aba Teste (Ctrl+B)"
         className="inline-flex items-center gap-2 px-3.5 py-1 bg-primary hover:bg-blue-600 active:scale-95 disabled:opacity-60 disabled:pointer-events-none text-white font-label text-label-md font-semibold rounded shadow-sm transition-colors duration-100">
         <span className="material-symbols-outlined text-base">{building ? 'progress_activity' : 'play_circle'}</span>
-        <span>{building ? 'Compilando…' : 'Build e testar'}</span>
+        <span>{building ? 'Compilando…' : 'Build'}</span>
       </button>
     </div>
   )

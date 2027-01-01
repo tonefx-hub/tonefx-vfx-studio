@@ -56,7 +56,7 @@ export function StudioNav({ active, extras }: { active: 'studio' | 'extras'; ext
     <nav className="flex items-center bg-surface-container-low p-1 rounded-lg border border-outline font-label text-xs">
       <a href="#/studio" className={active === 'studio' ? on : off}>
         <span className={`material-symbols-outlined text-sm ${active === 'studio' ? 'text-secondary' : ''}`}>dashboard</span>
-        <span>Estúdio de Efeitos</span>
+        <span>Biblioteca</span>
       </a>
       {extras && <a href="#/extras" className={active === 'extras' ? on : off}>
         <span className={`material-symbols-outlined text-sm ${active === 'extras' ? 'text-secondary' : ''}`}>extension</span>

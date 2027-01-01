@@ -57,7 +57,7 @@ export function PublishPanel({ pid, manifest, report, dirty, save, testSettings,
     : community && session.canPublish === false ? 'Sua conta ainda não tem permissão para publicar na Community.'
     : community && session.emailConfirmed === false ? 'Confirme seu e-mail na conta do marketplace para publicar na Community.'
     : !community && session.canPublish === false && session.canVerified === false ? 'Sua conta ainda não tem permissão para enviar ao Verified.'
-    : !report?.ok ? 'Compile o efeito antes de publicar (Build e testar).'
+    : !report?.ok ? 'Compile o efeito antes de publicar (botão Build).'
     : dirty ? 'Salve as alterações antes de publicar.'
     : description.trim().length < 10 ? 'Escreva a descrição do efeito (mínimo de 10 caracteres).'
     : invalidDetails

@@ -16,9 +16,22 @@ from .config import AI_CONFIG, WORKSPACE
 MODEL = os.environ.get("TONEFX_STUDIO_MODEL", "")          # empty: the default of the account
 
 
+# without Git for Windows the CLI has no Bash tool, only PowerShell. A name it does not have is ignored
+SHELLS = ("Bash", "PowerShell") if sys.platform == "win32" else ("Bash",)
+
+
+def claude_path() -> str | None:
+    """where the CLI is. On Windows its own installer leaves it in ~/.local/bin, which may not be in PATH"""
+    found = shutil.which("claude")
+    if not found and sys.platform == "win32":
+        native = Path.home() / ".local" / "bin" / "claude.exe"
+        found = str(native) if native.is_file() else None
+    return found
+
+
 def claude_command() -> str:
     """how to start the CLI. Windows does not find claude.cmd (npm) by the bare name, only claude.exe: give it the full path"""
-    return (shutil.which("claude") or "claude") if sys.platform == "win32" else "claude"
+    return (claude_path() or "claude") if sys.platform == "win32" else "claude"
 
 
 def stop(proc) -> None:
@@ -61,7 +74,7 @@ class Assistant:
         self.seq = 0
 
     def available(self) -> bool:
-        return shutil.which("claude") is not None
+        return claude_path() is not None
 
     def signed_in(self) -> bool:
         return bool(os.environ.get("ANTHROPIC_API_KEY")) or (AI_CONFIG / ".credentials.json").is_file()
@@ -110,8 +123,9 @@ class Assistant:
         task = [] if sys.platform == "win32" else [self._task(run)]
         return [claude_command(), "-p", *task, "--output-format", "stream-json", "--verbose",
                 "--permission-mode", "acceptEdits",
-                "--tools", "Read", "Edit", "Write", "Glob", "Grep", "Bash",
-                "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep", "Bash(vfx-sdk *)"] + (["--model", MODEL] if MODEL else [])
+                "--tools", "Read", "Edit", "Write", "Glob", "Grep", *SHELLS,
+                "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
+                *("%s(vfx-sdk *)" % s for s in SHELLS)] + (["--model", MODEL] if MODEL else [])
 
     def _task(self, run: Run) -> str:
         f = "effects/%s/effect.c" % run.pid
@@ -192,6 +206,7 @@ class Assistant:
 
     async def _tool_use(self, run: Run, b: dict, names: dict, cmds: dict):
         tid, name, inp = b.get("id", ""), b.get("name", ""), b.get("input") or {}
+        name = "Bash" if name in SHELLS else name                # the screens know one shell
         names[tid] = name
         cmds[tid] = str(inp.get("command") or "")
         await run.emit({"t": "tool_start", "id": tid, "name": name})

@@ -37,6 +37,12 @@ Clone into a short path, such as `C:\Users\you\tonefx-vfx-studio`: in a very dee
 libraries (`DLL load failed ... filename or extension is too long`). Git is also what installs and updates the SDK. The AI
 assistant finds Claude Code installed either way, `claude.exe` or the `claude.cmd` of npm.
 
+There are also two packages for Windows x64 that need none of this, made on Linux from committed code:
+
+- `scripts/build_windows_installer.sh`: a small `.zip`. `INSTALAR.bat` opens a window that installs Python (if there is none),
+  the libraries and Claude Code, for the current user only, and creates the shortcuts.
+- `scripts/build_windows.sh`: a large, portable `.zip` with Python and the libraries inside. `INICIAR.bat` opens the studio.
+
 If port 8160 is taken, use `tonefx-studio --port 8161`.
 
 `tonefx-studio --window` opens the studio in a window of its own, without tabs or address bar, and stops it when the window is

@@ -78,8 +78,19 @@ def test_assistant_runs_through_the_npm_shim(shim):
     run = asyncio.run(check())
     assert run.status == "done", run.message
     args, given = json.loads(run.said[0])
-    assert args[0] == "-p" and "Bash(vfx-sdk *)" in args
+    assert args[0] == "-p" and {"Bash(vfx-sdk *)", "PowerShell(vfx-sdk *)"} <= set(args)
     assert given.endswith(prompt)
+
+
+def test_finds_the_cli_of_the_native_installer_out_of_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(ai.sys, "platform", "win32")
+    monkeypatch.setattr(ai.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ai.Path, "home", lambda: tmp_path)
+    assert not ai.Assistant().available()
+    exe = tmp_path / ".local" / "bin" / "claude.exe"
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    assert ai.Assistant().available() and ai.claude_command() == str(exe)
 
 
 @on_windows

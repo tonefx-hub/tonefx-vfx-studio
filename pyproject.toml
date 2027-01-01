@@ -29,7 +29,7 @@ package-dir = { "" = "backend" }
 packages = ["tonefx_studio"]
 
 [tool.setuptools.package-data]
-tonefx_studio = ["desktop/*.cjs"]
+tonefx_studio = ["desktop/*.cjs", "splash.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

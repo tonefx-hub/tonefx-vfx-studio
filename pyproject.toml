@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tonefx-vfx-studio"
-version = "0.1.0"
+version = "0.0.2"
 description = "ToneFX VFX Studio: write, build, hear and publish guitar effects for multi-effects pedals (Linux and Windows)"
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }

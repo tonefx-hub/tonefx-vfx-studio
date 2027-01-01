@@ -7,9 +7,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REF=${1:-HEAD}
 COMMIT=$(git -C "$ROOT" rev-parse --short "$REF^{commit}")
-OUT=$(realpath -m "${2:-$ROOT/dist/tonefx-vfx-studio-windows-x64-instalador-$COMMIT.zip}")
+OUT=$(realpath -m "${2:-$ROOT/dist/tonefx-vfx-studio-launcher-$COMMIT.zip}")
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-PKG=$TMP/pkg/tonefx-vfx-studio-instalador
+PKG=$TMP/pkg/tonefx-vfx-studio-launcher
 APP=$PKG/app SETUP=$PKG/instalador
 mkdir -p "$APP" "$SETUP" "$(dirname "$OUT")"
 git -C "$ROOT" archive "$COMMIT" | tar -x -C "$APP"

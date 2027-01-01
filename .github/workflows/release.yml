@@ -27,8 +27,6 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -54,7 +52,7 @@ jobs:
           path: dist/release/
           if-no-files-found: error
 
-  # the small installer, in the PowerShell 5.1 of Windows, downloading from a local copy of the release
+  # the launcher, in the PowerShell 5.1 of Windows
   install:
     needs: package
     runs-on: windows-2022
@@ -66,34 +64,35 @@ jobs:
           path: release
       - name: Install
         shell: powershell
-        env:
-          TAG: ${{ needs.package.outputs.tag }}
         run: |
-          foreach ($d in 'latest\download', "download\$env:TAG") {
-            New-Item -ItemType Directory -Force "site\$d" | Out-Null
-            Copy-Item release\* "site\$d"
-          }
-          $server = Start-Process python -ArgumentList '-m http.server 8123 --bind 127.0.0.1 --directory site' -PassThru -WindowStyle Hidden
-          Start-Sleep 3
-          Expand-Archive release\tonefx-vfx-studio-instalar.zip setup
-          $p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File setup\tonefx-vfx-studio-instalador\instalador\instalar.ps1 -Auto -Releases http://127.0.0.1:8123'
+          Expand-Archive release\tonefx-vfx-studio-launcher.zip setup
+          $p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File setup\tonefx-vfx-studio-launcher\instalador\instalar.ps1 -Auto'
           $null = $p.Handle
           $ended = $p.WaitForExit(1200000)
           Get-Content "$env:TEMP\tonefx-instalacao.log" -Encoding UTF8 -ErrorAction SilentlyContinue
-          Stop-Process -Id $server.Id
           if (-not $ended) { throw 'the installer did not finish' }
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-      - name: Open the studio
+      - name: Open the studio by its shortcut, without a console window
         shell: powershell
         run: |
-          $python = "$env:LOCALAPPDATA\Programs\ToneFX VFX Studio\venv\Scripts\python.exe"
-          $studio = Start-Process $python -ArgumentList '-m tonefx_studio --no-open --no-sdk-update' -PassThru -WindowStyle Hidden
+          Start-Process "$([Environment]::GetFolderPath('Programs'))\ToneFX VFX Studio.lnk"
           for ($i = 0; $i -lt 60; $i++) {
             try { $r = Invoke-RestMethod http://127.0.0.1:8160/api/health; break } catch { Start-Sleep 1 }
           }
+          Start-Sleep 8
+          $windows = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, ProcessName, MainWindowTitle
+          $windows | Format-Table -AutoSize | Out-String | Write-Host
+          Get-Content "$env:LOCALAPPDATA\tonefx-vfx-studio\studio.log" -Encoding UTF8 -ErrorAction SilentlyContinue
           if (-not $r.ok) { throw 'the studio did not answer' }
           if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8160/).Content -notmatch '<div id="root"') { throw 'no interface' }
-          Stop-Process -Id $studio.Id
+          $studio = @(Get-Process python, pythonw | Where-Object { $_.Path -like "$env:LOCALAPPDATA\Programs\ToneFX VFX Studio\*" })
+          if (-not $studio) { throw 'the studio is not running from where it was installed' }
+          if ($windows | Where-Object { $_.ProcessName -match '^(python|pythonw|cmd|conhost|OpenConsole|WindowsTerminal)$' -and $_.MainWindowTitle -match 'ToneFX|python' }) { throw 'a console window is open' }
+          $browser = @($windows | Where-Object { $_.MainWindowTitle -match 'ToneFX VFX Studio' })
+          if (-not $browser) { throw 'the window of the studio did not open' }
+          foreach ($b in $browser) { [void](Get-Process -Id $b.Id).CloseMainWindow() }
+          for ($i = 0; $i -lt 30 -and (Get-Process -Id $studio.Id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          if (Get-Process -Id $studio.Id -ErrorAction SilentlyContinue) { throw 'closing the window did not stop the studio' }
 
   publish:
     needs: [test, package, install]
@@ -111,4 +110,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           pre=(); case "$TAG" in *-*) pre=(--prerelease);; esac
-          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes "${pre[@]}"
+          cat >notes.md <<EOF
+          ## Qual arquivo baixar (Windows de 64 bits)
+
+          - **tonefx-vfx-studio-launcher.zip**: o recomendado. Extraia tudo e abra \`INSTALAR.bat\`. Precisa de internet para instalar.
+          - **tonefx-vfx-studio-$TAG-windows-x64-portatil.zip**: não instala nada. Extraia tudo e abra \`INICIAR.bat\`.
+          EOF
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes.md --generate-notes "${pre[@]}"

@@ -65,7 +65,7 @@ export function apply(s: GenState, e: AiEvent): GenState {
       return s.code ? { ...s, code: { ...s.code, text: s.code.text + e.delta } } : s
     case 'tool_call': {
       const isBuild = e.name === 'Bash' && String(e.command ?? '').includes('gpfx-build')
-      const label = e.name === 'Bash' ? (isBuild ? 'Compilando e testando (gpfx-build)' : `Lendo arquivos (${String(e.command ?? '').split('\n')[0].slice(0, 60)})`)
+      const label = e.name === 'Bash' ? (isBuild ? 'Compilando e testando (gpfx-build)' : /^python3?\s/.test(String(e.command ?? '')) ? 'Analisando o áudio de referência (Python)' : `Lendo arquivos (${String(e.command ?? '').split('\n')[0].slice(0, 60)})`)
         : e.name === 'Write' ? `Escrevendo ${e.file}${e.lines ? ` (${e.lines} linhas)` : ''}`
           : `${VERB[e.name] ?? e.name} ${e.file ?? ''}`.trim()
       return { ...(isBuild ? setPhase(s, 'building') : e.name === 'Bash' ? setPhase(s, s.phase === 'understanding' ? 'reading' : s.phase) : s),

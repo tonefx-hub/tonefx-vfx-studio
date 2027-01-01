@@ -5,6 +5,7 @@ import { Modal } from './Modal'
 export function McpConnection({ workspace, effect, onClose }: { workspace: string; effect?: { id: string; name: string }; onClose: () => void }) {
   const ask = effect ? `Use o tonefx-studio para editar o efeito aberto no editor ("${effect.name}"), compile e teste. Quero mudar: `
     : 'Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.'
+  const [openCopied, setOpenCopied] = useState(false)
   const [askCopied, setAskCopied] = useState(false)
   const [manual, setManual] = useState(false)
   const [tab, setTab] = useState<'claude' | 'codex' | 'cursor' | 'vscode'>('claude')
@@ -33,6 +34,12 @@ export function McpConnection({ workspace, effect, onClose }: { workspace: strin
     setCopied(false); setError('')
     try { await navigator.clipboard.writeText(configs[tab]); setCopied(true) }
     catch { setError('Não foi possível copiar. Selecione e copie o texto abaixo.') }
+  }
+  const openHere = `cd "${workspace}"\nclaude`
+  const copyOpen = async () => {
+    setOpenCopied(false); setError('')
+    try { await navigator.clipboard.writeText(openHere); setOpenCopied(true) }
+    catch { setError('Não foi possível copiar. Selecione e copie os comandos.') }
   }
   const copyAsk = async () => {
     setAskCopied(false); setError('')
@@ -85,12 +92,22 @@ export function McpConnection({ workspace, effect, onClose }: { workspace: strin
       </div>
       {error && <p role="alert" className="text-xs text-error">{error}</p>}
       <div className="space-y-3 text-sm text-on-surface-container-low">
-        <h3 className="font-semibold text-white">Agentes de terminal e editores</h3>
-        <p>No terminal, entre na pasta do workspace abaixo e inicie seu agente a partir dela. No editor, abra essa pasta antes de iniciar o agente.</p>
-        <p className="p-3 rounded border border-outline bg-black/40 text-xs font-code text-white break-all">
-          {workspace || 'Consulte a pasta do workspace na Biblioteca de Efeitos.'}
-        </p>
-        <p>O Studio cria um <code>.mcp.json</code> nessa pasta com a conexão MCP. Se o agente precisar de outro formato, use a configuração manual.</p>
+        <h3 className="font-semibold text-white">Claude Code</h3>
+        <p>A pasta dos seus efeitos já vem conectada ao Studio. Basta abrir o Claude Code <strong className="text-white">dentro dela</strong>: nada muda na sua configuração.</p>
+        {workspace ? <>
+          <ol className="list-decimal pl-5 space-y-1">
+            <li>Com o Studio aberto, abra um terminal e execute:</li>
+          </ol>
+          <pre className="p-3 rounded border border-outline bg-black/40 text-xs font-code text-white whitespace-pre-wrap break-all">{openHere}</pre>
+          <button type="button" onClick={copyOpen} className="px-4 py-2 rounded bg-primary text-white hover:bg-blue-600">
+            {openCopied ? 'Copiado!' : 'Copiar comandos'}
+          </button>
+          <ol start={2} className="list-decimal pl-5 space-y-1">
+            <li>Na primeira vez, confie na pasta e aprove o servidor <code>tonefx-studio</code>.</li>
+            <li>Peça o efeito. Se o Studio estava fechado, abra-o e reconecte com <code>/mcp</code>.</li>
+          </ol>
+        </> : <p>Consulte a pasta do workspace na Biblioteca de Efeitos.</p>}
+        <p className="text-xs">Em outros agentes e editores, abra essa mesma pasta. Se ele não ler o <code>.mcp.json</code> que está nela, use a configuração manual.</p>
       </div>
       <button type="button" onClick={() => setManual(value => !value)} aria-expanded={manual} aria-controls="mcp-manual-config"
         className="self-start px-4 py-2 rounded border border-outline text-sm text-secondary hover:bg-surface-container-high">

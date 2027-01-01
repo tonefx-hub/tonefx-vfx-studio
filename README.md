@@ -116,8 +116,9 @@ versions the studio has seen; Verified submissions are read back from the market
 On the home screen, use **Conectar agente de IA (MCP)**, or the **MCP** button at the top of the editor. The dialog shows the command for Claude Code and the settings for Codex,
 Cursor and VS Code, with the port of the running instance.
 
-On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. Open that folder in
-a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
+On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. For **Claude Code**, just
+run `claude` inside that folder, with the studio open, and approve the `tonefx-studio` server the first time: your own settings are not
+touched. Any other client that reads `.mcp.json` works the same way. Other servers and existing settings are preserved; the local connection the studio
 wrote follows port changes.
 
 For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app,

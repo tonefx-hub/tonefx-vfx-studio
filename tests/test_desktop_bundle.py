@@ -11,11 +11,13 @@ import urllib.request
 from zipfile import ZipFile
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from tonefx_studio import app as studio_api
+from tonefx_studio import mcp as studio_mcp
 from tonefx_studio.desktop_bundle import build
 
 
@@ -103,3 +105,37 @@ def test_connector_rejects_nonlocal_addresses(tmp_path):
     assert result.returncode == 1
     assert not result.stdout
     assert "deve ser local" in result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed to test the Desktop connector")
+def test_tools_are_known_while_the_studio_is_closed(tmp_path):
+    """Claude asks for the tools once, when it starts: they must be there even if the Studio is opened later"""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    with ZipFile(io.BytesIO(build("127.0.0.1", port))) as bundle:
+        bundle.extractall(tmp_path)
+
+    async def check():
+        params = StdioServerParameters(command=shutil.which("node"), args=[str(tmp_path / "server" / "connector.cjs")],
+                                       env={"TONEFX_STUDIO_URL": f"http://127.0.0.1:{port}/mcp/"})
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                init = await session.initialize()
+                assert "ToneFX Studio" in init.instructions
+                assert {t.name for t in (await session.list_tools()).tools} == {t.name for t in await studio_mcp.server.list_tools()}
+                closed = await session.call_tool("list_pedals", {})
+                assert closed.isError and "open the ToneFX VFX Studio" in closed.content[0].text
+
+                # opened afterwards: the same session works
+                server = uvicorn.Server(uvicorn.Config(studio_api.app, host="127.0.0.1", port=port, log_level="error"))
+                task = asyncio.create_task(server.serve())
+                while not server.started:
+                    await asyncio.sleep(0.05)
+                try:
+                    pedals = await session.call_tool("list_pedals", {})
+                    assert not pedals.isError, pedals
+                finally:
+                    server.should_exit = True
+                    await task
+    asyncio.run(check())

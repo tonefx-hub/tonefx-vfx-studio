@@ -1,4 +1,5 @@
 """Build a self-contained Claude Desktop MCP bundle for this Studio instance."""
+import asyncio
 import io
 import json
 from importlib.resources import files
@@ -6,6 +7,16 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from . import __version__
+
+
+def about_studio() -> dict:
+    """what the connector tells Claude while the Studio is closed: the same instructions and tools the open one gives"""
+    from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
+    from .mcp import server
+    tools = asyncio.run(server.list_tools())
+    return {"protocolVersions": list(SUPPORTED_PROTOCOL_VERSIONS), "serverInfo": {"name": server.name, "version": __version__},
+            "instructions": server.instructions,
+            "tools": [t.model_dump(mode="json", by_alias=True, exclude_none=True) for t in tools]}
 
 
 def build(host: str, port: int) -> bytes:
@@ -44,13 +55,14 @@ def build(host: str, port: int) -> bytes:
     with ZipFile(result, "w", compression=ZIP_DEFLATED) as bundle:
         bundle.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         bundle.writestr("server/connector.cjs", (files("tonefx_studio") / "desktop" / "connector.cjs").read_bytes())
+        bundle.writestr("server/studio.json", json.dumps(about_studio(), ensure_ascii=False))
         bundle.writestr("README.md", f"""# ToneFX VFX Studio para Claude Desktop
 
 1. No Claude Desktop, abra Configurações → Aplicativo para desktop. Vá até o final da página e, em Extensões, clique em Gerenciar.
    Em Configurações avançadas, clique em Instalar extensão, escolha tonefx-studio.mcpb e confirme.
    "Fazer upload de plugin" é outra tela e não aceita este arquivo.
 2. Mantenha o endereço preenchido ({url}) e ative a extensão.
-3. Deixe o Studio aberto no mesmo computador e inicie uma conversa no Claude.
+3. Deixe o Studio aberto no mesmo computador e inicie uma conversa nova no Claude.
 4. Peça: “Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.”
 
 Não é necessário instalar Node.js nem editar arquivos de configuração.

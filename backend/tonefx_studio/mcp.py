@@ -13,7 +13,9 @@ from . import live
 
 server = FastMCP(
     "tonefx-studio", stateless_http=True, json_response=True, streamable_http_path="/",
-    instructions="""Create and edit guitar effects in C using the installed ToneFX VFX SDK, together with the person who has the Studio open.
+    instructions="""This server is the ToneFX Studio (ToneFX VFX Studio) on the person's computer. For any request about ToneFX Studio, or to create or
+change a guitar effect (reverb, delay, drive...) for a pedal, use these tools directly. Do not look for the program, a project or
+files on the computer: everything is here. It creates and edits effects in C with the ToneFX VFX SDK, together with the person.
 
 Which effect: when the person says "this effect", "the open code" or names none, call get_open_effect. It returns what is open in
 the editor, with its current source and last build. If nothing is open, use list_effects, or ask.
@@ -112,7 +114,7 @@ def get_open_effect() -> dict:
 
 @tool()
 async def create_effect(title: str, pedal: str, block: str, template: str = "blank") -> dict:
-    """Create an effect for a pedal and block from list_pedals (for example gp150 and DRIVE)."""
+    """Create a guitar effect (reverb, delay, drive, modulation...) in the ToneFX Studio, for a pedal and block from list_pedals (for example gp150 and DRIVE)."""
     return await api().new_project(api().NewProject(title=title, pedal=pedal, block=block, template=template))
 
 

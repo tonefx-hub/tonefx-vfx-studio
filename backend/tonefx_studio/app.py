@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, project_zip, projects, publication, sdk
+from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, project_zip, projects, publication, references, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
@@ -162,6 +162,7 @@ class NewProject(BaseModel):
     prompt: str | None = None
     pedal: str | None = None       # a target id (pedals.py): the pedal the effect is for
     block: str | None = None       # a slot of that pedal: its C enum name (DRIVE, DELAY...)
+    references: list[str] = []     # staged files for the assistant (references.py)
 
 
 class ManifestIn(BaseModel):
@@ -235,12 +236,17 @@ async def new_project(body: NewProject):
     if body.prompt and body.prompt.strip():
         ai_ready()
     try:
+        files = references.check(body.references)
+    except references.BadReference as e:
+        _fail(422, str(e))
+    try:
         p = await projects.create(body.title, body.template, pedal=body.pedal, block=body.block)
     except projects.BadRequest as e:
         _fail(422, str(e))
     if body.prompt and body.prompt.strip():
         slot = next((b["menu"] for b in pedals.get(body.pedal or "")["blocks"] if b["block"] == body.block), None) if body.pedal else None
         context = ("\nPedal: %s. Slot: %s (.block = VFX_%s)." % (pedals.get(body.pedal)["title"], slot, body.block)) if body.pedal else ""
+        references.attach(p["id"], files)
         await _start_ai(p["id"], body.prompt.strip() + context)
     return p
 
@@ -531,6 +537,26 @@ def ai_ready():
     except RuntimeError as e:
         _fail(409, str(e))
     return {"ready": True}
+
+
+@app.post("/api/ai/references", status_code=201)
+async def add_reference(request: Request, name: str, kind: Literal["document", "audio"]):
+    """the body is the file itself"""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > references.MAX_BYTES:
+            _fail(413, "arquivo grande demais (máximo %d MB)" % (references.MAX_BYTES >> 20))
+    try:
+        return await asyncio.to_thread(references.stage, bytes(data), name, kind)
+    except references.BadReference as e:
+        _fail(422, str(e))
+
+
+@app.delete("/api/ai/references/{rid}", status_code=204)
+def delete_reference(rid: str):
+    references.discard(rid)
+    return Response(status_code=204)
 
 
 async def _start_ai(pid: str, prompt: str | None):

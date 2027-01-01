@@ -88,6 +88,11 @@ Compare the dry clip with the effect, move the knobs, and see the waveform, the 
 
 Describe the sound you want. The assistant writes the C code, builds it and tests it while you follow along.
 
+You can attach reference images or instructions (pdf, png, txt) and one reference audio (wav, mp3, flac, ogg). Claude cannot
+listen to audio: it measures the file with Python scripts it writes and runs on this computer. That is arbitrary code execution.
+Set `TONEFX_STUDIO_AI_PYTHON=0` to turn it off, and read [docs/SEGURANCA-IA.md](docs/SEGURANCA-IA.md) (in Portuguese) before
+running the studio as a service.
+
 ![AI assistant working on a British crunch amp, next to the C editor](docs/images/ai-assistant.png)
 
 ### Publication

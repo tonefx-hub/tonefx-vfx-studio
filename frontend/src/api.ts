@@ -53,6 +53,7 @@ export type Sdk = {
   files: Record<string, string>; symbols: SdkSymbol[]
   limits: { params: number; cost: number; names: { effect: number; category: number; param: number } }
 }
+export type Reference = { id: string; name: string; kind: 'document' | 'audio'; size: number }
 export type AudioStats = { peak: number; peak_db: number | null; rms_db: number | null; clipped: number }
 export type Recording = {
   id: string; name: string; source: 'mic' | 'upload' | 'example'; channel: number | null; seconds: number
@@ -128,7 +129,7 @@ export const api = {
   projects: () => call<ProjectSummary[]>('/api/projects'),
   project: (id: string) => call<Project>(`/api/projects/${encodeURIComponent(id)}`),
   pedals: () => call<Pedal[]>('/api/pedals'),
-  create: (b: { title: string; template: string; prompt?: string; pedal?: string; block?: string }) => call<Project>('/api/projects', json('POST', b)),
+  create: (b: { title: string; template: string; prompt?: string; pedal?: string; block?: string; references?: string[] }) => call<Project>('/api/projects', json('POST', b)),
   importProject: (zip: Blob) => call<Project>('/api/projects/import', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zip }),
   save: (id: string, b: { title?: string; manifest?: Partial<Manifest>; source?: string }) =>
     call<Project>(`/api/projects/${encodeURIComponent(id)}`, json('PUT', b)),
@@ -163,6 +164,10 @@ export const api = {
   aiLoginState: () => call<LoginState>('/api/ai/login'),
   aiLoginCode: (code: string) => call<LoginState>('/api/ai/login/code', json('POST', { code })),
   aiLoginCancel: () => call<LoginState>('/api/ai/login/cancel', { method: 'POST' }),
+  addReference: (f: File, kind: Reference['kind']) =>
+    call<Reference>(`/api/ai/references?${new URLSearchParams({ name: f.name, kind })}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }),
+  deleteReference: (id: string) => call<void>(`/api/ai/references/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   aiState: (id: string) => call<AiState>(`/api/projects/${encodeURIComponent(id)}/ai`),
   aiRun: (id: string, prompt?: string) =>
     call<{ run: string; started: boolean }>(`/api/projects/${encodeURIComponent(id)}/ai/run`, json('POST', { prompt: prompt ?? null })),

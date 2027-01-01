@@ -1,6 +1,30 @@
 import { useRef, useState } from 'react'
 import { api, kb, type Reference } from '../api'
 
+const READS = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']      // as que o Claude lê
+
+// outra imagem (bmp, avif, svg…) vira PNG no navegador; a que ele não abre (heic ou tiff, na maioria) é recusada
+async function readable(f: File): Promise<File> {
+  if (!(f.type.startsWith('image/') || /\.(heic|heif|tiff?|bmp|avif|svg)$/i.test(f.name)) || READS.includes(f.type)) return f
+  const url = URL.createObjectURL(f)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024
+    const scale = Math.min(1, 2048 / Math.max(w, h))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale))
+    const g = canvas.getContext('2d')!
+    g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height)      // fundo transparente ficaria preto
+    g.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const png = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/png'))
+    if (!png) throw new Error()
+    return new File([png], f.name.replace(/\.[^.]*$/, '') + '.png', { type: 'image/png' })
+  } catch { throw new Error('o navegador não abre este formato de imagem: salve como JPG ou PNG') }
+  finally { URL.revokeObjectURL(url) }
+}
+
 /** Anexos do pedido à IA: clique ou arraste. Cada arquivo sobe e é conferido na hora; o efeito recebe os ids ao ser criado. */
 export function ReferenceField({ kind, title, icon, hint, note, accept, max, files, onChange, onUploading }: {
   kind: Reference['kind']; title: string; icon: string; hint: string; note?: string; accept: string; max: number
@@ -19,7 +43,7 @@ export function ReferenceField({ kind, title, icon, hint, note, accept, max, fil
     setErrs([]); setBusy(true); onUploading(1)
     for (const f of chosen.slice(0, room)) {
       try {
-        const r = await api.addReference(f, kind)
+        const r = await api.addReference(kind === 'document' ? await readable(f) : f, kind)
         onChange(now => [...now, r])
       } catch (e) { bad.push(`${f.name}: ${(e as Error).message}`) }
     }

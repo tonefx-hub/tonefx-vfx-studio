@@ -1,4 +1,4 @@
-"""The files a person gives the assistant with a request: images or instructions (pdf, png, txt) and one reference audio.
+"""The files a person gives the assistant with a request: images or instructions (pdf, txt) and one reference audio.
 They are checked and staged when chosen in the dialog, and copied to effects/<id>/references/ when the effect is created, so
 later requests about the same effect still see them."""
 import re
@@ -11,9 +11,10 @@ from . import projects
 from .config import HOME
 
 STAGED = HOME / "references"
-DOCS = (".pdf", ".png", ".txt")
+IMAGES = (".png", ".jpg", ".webp", ".gif")          # what Claude reads; the page converts the others to PNG
+DOCS = (".pdf", ".txt", *IMAGES)
 AUDIO = (".wav", ".mp3", ".flac", ".ogg")
-LIMITS = {".pdf": 20 << 20, ".png": 20 << 20, ".txt": 1 << 20, **{s: 60 << 20 for s in AUDIO}}
+LIMITS = {".pdf": 20 << 20, ".txt": 1 << 20, **{s: 20 << 20 for s in IMAGES}, **{s: 60 << 20 for s in AUDIO}}
 MAX_BYTES = max(LIMITS.values())
 MAX_DOCS = 5
 KEEP_SECONDS = 24 * 3600                 # a staged file nobody used
@@ -30,11 +31,21 @@ def _safe_name(name: str, suffix: str) -> str:
     return (stem or "arquivo") + suffix
 
 
+def _image_type(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
 def _check(data: bytes, suffix: str) -> bytes:
     if suffix == ".pdf" and not data.startswith(b"%PDF-"):
         raise BadReference("o arquivo não é um PDF válido")
-    if suffix == ".png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise BadReference("o arquivo não é um PNG válido")
     if suffix == ".txt":
         if b"\0" in data:
             raise BadReference("o arquivo não é um texto UTF-8")
@@ -53,8 +64,11 @@ def _purge() -> None:
 
 
 def stage(data: bytes, name: str, kind: str) -> dict:
-    suffix = Path(name).suffix.lower()
+    given = Path(name).suffix
+    suffix = given.lower()
     allowed = AUDIO if kind == "audio" else DOCS
+    if kind == "document" and suffix not in (".pdf", ".txt"):
+        suffix = _image_type(data) or ""                 # the content decides: a JPEG named .png would be refused by Claude
     if suffix not in allowed:
         raise BadReference("formato não aceito: use %s" % ", ".join(s[1:] for s in allowed))
     if not data:
@@ -66,7 +80,7 @@ def stage(data: bytes, name: str, kind: str) -> dict:
     rid = uuid.uuid4().hex
     d = STAGED / rid
     d.mkdir(parents=True)
-    path = d / _safe_name(name, suffix)
+    path = d / _safe_name(name[: len(name) - len(given)] + suffix, suffix)
     path.write_bytes(data)
     if kind == "audio":
         try:

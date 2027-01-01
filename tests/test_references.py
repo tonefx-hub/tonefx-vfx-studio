@@ -40,7 +40,7 @@ def send(client, name, kind, data):
 
 @pytest.mark.parametrize("name,kind,data", [
     ("a.exe", "document", b"x"), ("a.wav", "document", b"x"), ("a.png", "audio", PNG), ("a.pdf", "document", b"not a pdf"),
-    ("a.png", "document", b"GIF89a"), ("a.txt", "document", b"\xff\xfe\0a"), ("a.txt", "document", b""),
+    ("a.png", "document", b"not an image"), ("a.bmp", "document", b"BM1234"), ("a.txt", "document", b"\xff\xfe\0a"), ("a.txt", "document", b""),
     ("a.wav", "audio", b"RIFFjunk"), ("a.txt", "document", b"a" * ((1 << 20) + 1)),
 ])
 def test_wrong_files_are_refused_and_not_kept(client, effect, name, kind, data):
@@ -68,6 +68,17 @@ def test_creating_attaches_the_files_and_starts_the_assistant(client, effect, mo
         assert client.delete("/api/ai/references/" + r, headers=MARK).status_code == 204
     assert client.post("/api/projects", json=body, headers=MARK).status_code == 422
     assert client.post("/api/projects", json={**body, "references": [".."]}, headers=MARK).status_code == 422
+
+
+@pytest.mark.parametrize("name,data,saved", [
+    ("foto.JPEG", b"\xff\xd8\xff\xe0abc", "foto.jpg"), ("a.gif", b"GIF89aabc", "a.gif"), ("a.webp", b"RIFF1234WEBPabc", "a.webp"),
+    ("jpeg.png", b"\xff\xd8\xff\xe0abc", "jpeg.jpg"), ("sem-extensao", PNG, "sem-extensao.png"),
+])
+def test_images_are_saved_with_the_type_they_really_are(effect, name, data, saved):
+    files = references.check([references.stage(data, name, "document")["id"]])
+    assert files[0].name == saved
+    references.attach("fx", files)
+    assert references.of("fx")[0] == ["effects/fx/references/1-" + saved]
 
 
 def test_only_one_audio(effect):

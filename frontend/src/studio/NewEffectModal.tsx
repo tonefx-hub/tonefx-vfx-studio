@@ -255,8 +255,8 @@ export function NewEffectModal({ initialTemplate, onCreated, onClose }: {
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <ReferenceField kind="document" title="Imagens de referência ou instruções" icon="description" hint="pdf, png ou txt, até 5 arquivos"
-              accept=".pdf,.png,.txt" max={5} files={docs} onChange={setDocs} onUploading={onUploading} />
+            <ReferenceField kind="document" title="Imagens de referência ou instruções" icon="description" hint="imagens, pdf ou txt, até 5 arquivos"
+              accept="image/*,.pdf,.txt" max={5} files={docs} onChange={setDocs} onUploading={onUploading} />
             <ReferenceField kind="audio" title="Áudio de referência" icon="graphic_eq" hint="wav, mp3, flac ou ogg, até 60 MB"
               note="A IA não ouve o áudio: ela mede timbre, dinâmica e ecos. Guitarra isolada funciona melhor."
               accept=".wav,.mp3,.flac,.ogg" max={1} files={audio} onChange={setAudio} onUploading={onUploading} />

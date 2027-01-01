@@ -22,7 +22,7 @@ A liberação vale também para os ajustes pedidos depois, enquanto o áudio est
 
 ## O risco
 
-Quem escreve o pedido ou envia um anexo influencia o que a IA executa. Um PDF, PNG ou TXT pode trazer instruções escondidas
+Quem escreve o pedido ou envia um anexo influencia o que a IA executa. Um PDF, uma imagem ou um TXT pode trazer instruções escondidas
 (*prompt injection*), mesmo que a pessoa que o enviou não saiba. Com Python liberado, o resultado possível é:
 
 - ler arquivos do usuário do Studio, inclusive a credencial do Claude (`ai-config/`), a do marketplace e os efeitos de outras pessoas;
@@ -63,7 +63,7 @@ Recomendado:
 
 ## O que já existe
 
-- Os uploads são conferidos por extensão, tamanho e conteúdo básico, e gravados com nome limpo. Isso evita arquivos errados, **não**
+- Os uploads são conferidos por tipo, tamanho e conteúdo básico, e gravados com nome limpo. Isso evita arquivos errados, **não**
   instruções maliciosas dentro deles.
 - Anexos que não viraram efeito são apagados depois de 24 horas, no upload seguinte. Os usados são apagados com o efeito.
 - O Studio só responde a `localhost`, ou à rede local com token (`--lan`), e recusa pedidos de outros sites.

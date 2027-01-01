@@ -76,18 +76,20 @@ jobs:
         shell: powershell
         run: |
           Start-Process "$([Environment]::GetFolderPath('Programs'))\ToneFX VFX Studio.lnk"
-          # what a person sees while it opens: a picture every half second
+          # what a person sees while it opens: a picture every half second, until the splash is gone
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           New-Item -ItemType Directory screens | Out-Null
-          $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $splash = $false
-          for ($i = 10; $i -lt 30; $i++) {
+          $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $splash = $false; $gone = 0
+          for ($i = 100; $i -lt 190; $i++) {
             $picture = New-Object Drawing.Bitmap $area.Width, $area.Height
             [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
             $picture.Save("$PWD\screens\$i.png"); $picture.Dispose()
-            if (Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { $splash = $true }
+            if (Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { $splash = $true; $gone = 0 } elseif ($splash) { $gone++ }
+            if ($gone -ge 6) { break }
             Start-Sleep -Milliseconds 500
           }
-          Write-Host "splash seen: $splash"
+          Write-Host "splash seen: $splash, pictures after it: $gone"
+          if ($splash -and $gone -lt 6) { throw 'the splash screen did not go away' }
           for ($i = 0; $i -lt 60; $i++) {
             try { $r = Invoke-RestMethod http://127.0.0.1:8160/api/health; break } catch { Start-Sleep 1 }
           }

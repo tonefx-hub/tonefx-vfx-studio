@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Account } from './Account'
 
-/** Alvo do efeito, conforme os metadados do SDK. */
-export function DeviceBadge({ text }: { text: string }) {
+/** Alvo do efeito, conforme os metadados do SDK. `details` só aparece em telas largas (sempre na dica). */
+export function DeviceBadge({ text, details }: { text: string; details?: string }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code">
+    <div title={details ? `${text} (${details})` : text} className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code whitespace-nowrap">
       <span className="material-symbols-outlined text-sm text-secondary">memory</span>
-      <span className="text-white font-semibold">{text}</span>
+      <span className="text-white font-semibold">{text}{details && <span className="hidden 2xl:inline"> ({details})</span>}</span>
     </div>
   )
 }

@@ -12,7 +12,12 @@ Studio, sem sandbox própria:
 |---|---|---|
 | `Read`, `Edit`, `Write`, `Glob`, `Grep` | sempre | liberadas sem restrição de pasta |
 | `vfx-sdk *` no terminal | sempre | compila e testa o C que a própria IA escreveu |
+| Consultas ao Studio por MCP (SDK, pedaleiras, modelos, efeitos, áudios) | sempre | só leitura; enxerga todos os efeitos da biblioteca |
 | `python *` e `python3 *` no terminal | só se o efeito tem áudio de referência | **qualquer código**, com os direitos do usuário do Studio |
+
+A IA embutida carrega **só** o servidor MCP do Studio (`--strict-mcp-config`). Os conectores da conta Claude de quem está logado,
+como Google Drive e Gmail, ficam de fora. As ferramentas MCP que criam, salvam, compilam ou testam efeitos também ficam fora dela:
+são para quem conecta o próprio cliente (Claude Desktop, Claude Code) ao MCP do Studio, e lá as permissões são as desse cliente.
 
 O Claude não recebe áudio. Para usar o arquivo de referência, ele escreve e executa um script Python que mede o som (`numpy` e
 `soundfile`). Foi uma escolha consciente, pela flexibilidade. O preço é que `python *` equivale a liberar tudo: a regra filtra o

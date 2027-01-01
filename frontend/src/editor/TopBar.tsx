@@ -14,7 +14,7 @@ export function NameField({ value, max, errs, onChange }: { value: string; max?:
   return (
     <input type="text" value={value} maxLength={max ?? 40} onChange={e => onChange(e.target.value)}
       aria-label="Nome do efeito" title={err ?? 'Editar o nome do efeito'}
-      className={`bg-surface-container-low hover:bg-surface-container-high focus:bg-surface-container-high border rounded-md px-3 py-1.5 text-headline-sm font-semibold text-white tracking-tight focus:outline-none transition-colors duration-100 w-56 ${err ? 'border-error' : 'border-outline focus:border-secondary'}`} />
+      className={`bg-surface-container-low hover:bg-surface-container-high focus:bg-surface-container-high border rounded-md px-3 py-1.5 text-headline-sm font-semibold text-white tracking-tight focus:outline-none transition-colors duration-100 w-56 max-w-full ${err ? 'border-error' : 'border-outline focus:border-secondary'}`} />
   )
 }
 

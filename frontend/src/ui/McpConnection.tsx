@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from './Modal'
 
-export function McpConnection({ workspace, onClose }: { workspace: string; onClose: () => void }) {
+/** `effect`: aberto pelo editor, o pedido de exemplo fala desse efeito. */
+export function McpConnection({ workspace, effect, onClose }: { workspace: string; effect?: { id: string; name: string }; onClose: () => void }) {
+  const ask = effect ? `Use o tonefx-studio para editar o efeito aberto no editor ("${effect.name}"), compile e teste. Quero mudar: `
+    : 'Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.'
+  const [askCopied, setAskCopied] = useState(false)
   const [manual, setManual] = useState(false)
   const [tab, setTab] = useState<'claude' | 'codex' | 'cursor' | 'vscode'>('claude')
   const [copied, setCopied] = useState(false)
@@ -29,6 +33,11 @@ export function McpConnection({ workspace, onClose }: { workspace: string; onClo
     setCopied(false); setError('')
     try { await navigator.clipboard.writeText(configs[tab]); setCopied(true) }
     catch { setError('Não foi possível copiar. Selecione e copie o texto abaixo.') }
+  }
+  const copyAsk = async () => {
+    setAskCopied(false); setError('')
+    try { await navigator.clipboard.writeText(ask); setAskCopied(true) }
+    catch { setError('Não foi possível copiar. Selecione e copie o pedido.') }
   }
   const download = async () => {
     setDownloading(true); setError('')
@@ -104,10 +113,14 @@ export function McpConnection({ workspace, onClose }: { workspace: string; onClo
         {copied ? 'Copiado!' : 'Copiar configuração'}
       </button>
       </div>}
-      <p className="text-sm text-on-surface-container-low">
+      <div className="text-sm text-on-surface-container-low">
         Mantenha o Studio aberto e execute o agente neste computador. Depois, peça:
-        <em className="block mt-2 text-white">“Use o tonefx-studio para criar um overdrive para a GP-150, compile e teste.”</em>
-      </p>
+        <em className="block mt-2 text-white">{ask}</em>
+        <button type="button" onClick={copyAsk} className="mt-2 px-4 py-2 rounded border border-outline text-secondary hover:bg-surface-container-high">
+          {askCopied ? 'Copiado!' : 'Copiar pedido'}
+        </button>
+        {effect && <p className="mt-2 text-xs">O agente enxerga o efeito aberto, e o que ele mudar aparece no editor na hora.</p>}
+      </div>
       <button type="button" onClick={onClose} className="self-end text-sm text-on-surface-container-low hover:text-white">Fechar</button>
     </Modal>
   )

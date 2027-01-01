@@ -7,15 +7,21 @@ import { CEditor } from '../components/CEditor'
 import { initial as aiInitial, terminal, useAiStream } from '../aiStream'
 import { useFeature } from '../auth'
 import { AppHeader, DeviceBadge, StudioNav } from '../ui/AppHeader'
+import { McpConnection } from '../ui/McpConnection'
 import { Shell } from '../ui/Shell'
 import { GenOverlay } from './GenOverlay'
 import { ParamsPanel } from './ParamsPanel'
 import { BuildDetails, hasDetails, StatusBar } from './StatusBar'
 import { PublishPanel } from './PublishPanel'
 import { TestPanel } from './TestPanel'
+import { useLive } from './useLive'
 import { CodeActions, NameField, SaveState, type SaveStatus } from './TopBar'
 
 type Tab = 'params' | 'ai' | 'publish'
+const AGENT: Record<string, string> = {      // the MCP tools that change or run an effect (mcp.py)
+  save_effect: 'escrevendo', edit_effect: 'editando', validate_effect: 'conferindo', build_effect: 'compilando', test_effect: 'testando',
+}
+const same = (a: P, b: P) => a.source === b.source && JSON.stringify(a.manifest) === JSON.stringify(b.manifest)
 type Mode = 'code' | 'test'   // what the left area shows: the C code or the audio test
 const TABS: [Tab, string, string][] = [['ai', 'Assistente de IA', 'auto_awesome'], ['params', 'Parâmetros', 'tune'], ['publish', 'Publicação', 'storefront']]
 
@@ -38,9 +44,24 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   const [tab, setTab] = useState<Tab>('params')
   const [mode, setMode] = useState<Mode>('code')
   const [err, setErr] = useState('')
+  const canMcp = useFeature('mcp')
+  const [mcpOpen, setMcpOpen] = useState(false)
+  const [workspace, setWorkspace] = useState('')
+  const openMcp = () => { setMcpOpen(true); api.health().then(h => setWorkspace(h.workspace)).catch(() => undefined) }
   const live = useRef({ source, manifest, dirty })
   const locked = useRef(false)                          // IA escrevendo ou projeto sendo relido: o editor não é do usuário
   live.current = { source, manifest, dirty }
+  const base = useRef<P | null>(null)
+  const theirs = useRef<P | null>(null)                 // o que o agente gravou enquanto havia algo por salvar aqui
+  const [conflict, setConflict] = useState(false)
+  const saving = useRef(false)
+  const again = useRef(false)
+  const refreshNow = useRef<() => void>(() => undefined)
+  const take = useCallback((x: P) => {
+    base.current = x; theirs.current = null; setConflict(false)
+    setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
+    setDirty({ source: false, manifest: false }); setStatus('saved'); setErrs([])
+  }, [])
 
   // ---- AI assistant: one run at a time, followed over SSE; the editor is read-only while it writes
   const canAi = useFeature('ai')
@@ -57,12 +78,10 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   const view = expect !== null && !mine ? aiInitial : ai
 
   useEffect(() => {
-    api.project(id).then(x => {
-      setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
-    }).catch(e => setErr(e.message))
+    api.project(id).then(take).catch(e => setErr(e.message))
     api.sdk().then(setSdk).catch(() => undefined)
     api.pedals().then(setPedals).catch(() => setPedals([]))
-  }, [id])
+  }, [id, take])
 
   // the AI writes into the code: bring it into view
   useEffect(() => { if (aiActive) setMode('code') }, [aiActive])
@@ -95,22 +114,21 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
   useEffect(() => {
     if (expect === null || !mine || !terminal(ai.status)) return
     setExpect(null); setCancelling(false); setSyncing(true)
-    api.project(id).then(x => {
-      setP(x); setSource(x.source); setManifest(x.manifest); setReport(x.report)
-      setDirty({ source: false, manifest: false }); setStatus('saved'); setErrs([])
-    }).catch(e => setErr(e.message)).finally(() => setSyncing(false))
-  }, [ai.status, mine, expect, id])
+    api.project(id).then(take).catch(e => setErr(e.message)).finally(() => setSyncing(false))
+  }, [ai.status, mine, expect, id, take])
 
   const save = useCallback(async (): Promise<boolean> => {
     const { source, manifest, dirty } = live.current
     if (!dirty.source && !dirty.manifest) return true
-    setStatus('saving')
+    if (theirs.current) return false                    // a pessoa ainda não escolheu entre a versão dela e a do agente
+    setStatus('saving'); saving.current = true
     try {
       const x = await api.save(id, { source: dirty.source ? source : undefined, manifest: dirty.manifest ? manifest! : undefined })
       // o que foi digitado enquanto salvava continua por salvar (visto antes de trocar o estado)
       const sameSource = live.current.source === source, sameManifest = live.current.manifest === manifest
       setDirty(d => ({ source: d.source && !sameSource, manifest: d.manifest && !sameManifest }))
       setErrs([])
+      base.current = x
       setP(x)
       // os knobs moram no C e o servidor mantém os dois lados iguais: pega o que mudou lá, sem apagar o que foi digitado agora
       if (sameSource) setSource(x.source)
@@ -122,19 +140,41 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
       else setErr((e as Error).message)
       setStatus('error')
       return false
+    } finally {
+      saving.current = false
+      if (again.current) { again.current = false; refreshNow.current() }
     }
   }, [id])
 
   // leaving by any link must not lose what is still waiting for the autosave
   useEffect(() => () => { void save() }, [save])
 
+  // the effect changed on disk: our own save, or an agent connected through MCP. `base` is what this editor last read or wrote, so
+  // the difference to it is the agent's. With something typed here still unsaved the person chooses, and the autosave waits
+  const refresh = useCallback(async () => {
+    if (locked.current) return
+    if (saving.current) { again.current = true; return }
+    try {
+      const x = await api.project(id)
+      if (locked.current || !base.current) return
+      if (saving.current) { again.current = true; return }
+      if (same(x, base.current)) { setReport(r => JSON.stringify(r) === JSON.stringify(x.report) ? r : x.report); setP(x); return }
+      const { dirty } = live.current
+      if (dirty.source || dirty.manifest) { theirs.current = x; setConflict(true) }
+      else take(x)
+    } catch { /* the studio may be closing: the stream reconnects and asks again */ }
+  }, [id, take])
+  refreshNow.current = refresh
+  const agentTool = useLive(id, refresh)
+
   // autosave
   useEffect(() => {
     if (!dirty.source && !dirty.manifest) return
     setStatus('unsaved')
+    if (conflict) return
     const t = setTimeout(save, 800)
     return () => clearTimeout(t)
-  }, [source, manifest, dirty, save])
+  }, [source, manifest, dirty, save, conflict])
 
   // Build e testar: compile first, then open Teste and process its selected clip.
   const build = useCallback(async () => {
@@ -192,11 +232,24 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
           const cpu = pedal.cpu?.startsWith('cortex_')
             ? `ARM Cortex-${pedal.cpu.slice(7).toUpperCase()}` : pedal.cpu
           const details = [cpu, pedal.rate ? `${pedal.rate / 1000} kHz Estéreo` : null].filter(Boolean).join(' · ')
-          return <DeviceBadge key={pedal.id} text={`${pedal.title} SDK${details ? ` (${details})` : ''}`} />
+          return <DeviceBadge key={pedal.id} text={`${pedal.title} SDK`} details={details} />
         })}
+        {canMcp && <button type="button" onClick={openMcp} title="Conectar agente de IA (MCP) a este efeito"
+          className="px-3.5 py-2 rounded-lg border border-outline bg-surface-container-low font-label text-xs font-semibold text-white hover:bg-surface-container-high transition-colors flex items-center gap-1.5">
+          <span className="material-symbols-outlined text-sm text-secondary" aria-hidden="true">hub</span>MCP
+        </button>}
         <StudioNav active="studio" extras={false} />
       </AppHeader>
+      {mcpOpen && <McpConnection workspace={workspace} effect={{ id, name: manifest.name }} onClose={() => setMcpOpen(false)} />}
       {err && <p className="px-4 py-1.5 text-xs font-code text-error bg-error/10 border-b border-error/30">{err}</p>}
+
+      {conflict && <div role="alert" className="px-4 py-2 text-xs text-white bg-warning/10 border-b border-warning/40 flex flex-wrap items-center gap-3">
+        <span>O agente mudou este efeito enquanto você editava. Qual versão fica?</span>
+        <button type="button" onClick={() => { if (theirs.current) take(theirs.current) }}
+          className="px-2.5 py-1 rounded border border-outline hover:bg-surface-container-high">Usar a do agente</button>
+        <button type="button" onClick={() => { base.current = theirs.current; theirs.current = null; setConflict(false) }}
+          className="px-2.5 py-1 rounded border border-outline hover:bg-surface-container-high">Manter a minha</button>
+      </div>}
 
       <div role="main" className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
         {/* código C */}
@@ -210,12 +263,13 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors duration-100 ${mode === m ? 'bg-surface-container-high text-white font-medium' : 'text-on-surface-container-low hover:text-white'}`}>
                     <span className={`material-symbols-outlined text-sm ${mode === m ? 'text-secondary' : ''}`}>{icon}</span>{label}</button>))}
               </div>
-              <SaveState status={status} aiActive={aiActive} onOpenAi={() => setTab('ai')} />
+              {!(agentTool && !aiActive) ? <SaveState status={status} aiActive={aiActive} onOpenAi={() => setTab('ai')} /> : <span role="status" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary/15 text-purple-300 border border-tertiary/40 text-label-sm font-code whitespace-nowrap">
+                <i className="spin" /> Agente {AGENT[agentTool] ?? 'trabalhando'}</span>}
             </div>
             <div className="flex items-center gap-4 text-xs shrink-0">
               {mode === 'code' && <>
                 <span>Ln {cursor[0]}, Col {cursor[1]}</span>
-                <span className="hidden sm:inline">UTF-8</span>
+                {!agentTool && <span className="hidden sm:inline">UTF-8</span>}
               </>}
               <CodeActions aiActive={aiActive} building={building} onBuild={build} onPublish={() => setTab('publish')} />
             </div>
@@ -269,7 +323,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
               onAsk={askAi} onCancel={cancelAi} goTab={() => setMode('test')} />}
             {tab === 'publish' && <PublishPanel pid={id} manifest={manifest} report={report} dirty={dirty.source || dirty.manifest} save={save}
               testSettings={testSettings} onProject={updated => {
-                setP(updated)
+                setP(updated); base.current = updated
                 if (!live.current.dirty.source) setSource(updated.source)
                 if (!live.current.dirty.manifest) setManifest(updated.manifest)
               }} />}

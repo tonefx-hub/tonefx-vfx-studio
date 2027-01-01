@@ -33,7 +33,13 @@ export const terminal = (s: Status) => s === 'done' || s === 'failed' || s === '
 
 export const initial: GenState = { status: 'connecting', phase: 'understanding', stage: 0, steps: [], code: null, files: {}, builds: 0 }
 
-const VERB: Record<string, string> = { Read: 'Lendo', Write: 'Escrevendo', Edit: 'Editando', Bash: 'Executando' }
+const VERB: Record<string, string> = { Read: 'Lendo', Write: 'Escrevendo', Edit: 'Editando', Bash: 'Executando', Glob: 'Procurando arquivos', Grep: 'Procurando no código' }
+const MCP = 'mcp__tonefx-studio__'
+const STUDIO: Record<string, string> = {                  // the Studio's own tools, MCP_READ in ai.py
+  get_sdk: 'Consultando o SDK', list_pedals: 'Consultando as pedaleiras', list_templates: 'Consultando os modelos',
+  list_effects: 'Consultando os efeitos', get_effect: 'Consultando um efeito', get_open_effect: 'Consultando o efeito aberto', list_recordings: 'Consultando os áudios de teste',
+}
+const verb = (name: string) => VERB[name] ?? (name.startsWith(MCP) ? STUDIO[name.slice(MCP.length)] : undefined) ?? name
 const STAGE: Record<Phase, number> = { understanding: 0, reading: 0, writing: 1, fixing: 1, building: 2, finishing: 3, done: 4, failed: -1 }
 
 function setPhase(s: GenState, phase: Phase): GenState {
@@ -58,16 +64,16 @@ export function apply(s: GenState, e: AiEvent): GenState {
     }
     case 'tool_start':      // the shell command is only known at tool_call: until then a neutral label and phase
       return { ...setPhase(s, e.name === 'Read' ? 'reading' : s.phase),
-               steps: [...s.steps, { k: 'tool', id: e.id, name: e.name, label: e.name === 'Bash' ? 'Executando um comando' : VERB[e.name] ?? e.name, state: 'run' }] }
+               steps: [...s.steps, { k: 'tool', id: e.id, name: e.name, label: e.name === 'Bash' ? 'Executando um comando' : verb(e.name), state: 'run' }] }
     case 'code_start':
       return { ...setPhase(s, 'writing'), code: { file: e.file, mode: e.mode, text: '', live: true } }
     case 'code':
       return s.code ? { ...s, code: { ...s.code, text: s.code.text + e.delta } } : s
     case 'tool_call': {
-      const isBuild = e.name === 'Bash' && String(e.command ?? '').includes('gpfx-build')
-      const label = e.name === 'Bash' ? (isBuild ? 'Compilando e testando (gpfx-build)' : /^python3?\s/.test(String(e.command ?? '')) ? 'Analisando o áudio de referência (Python)' : `Lendo arquivos (${String(e.command ?? '').split('\n')[0].slice(0, 60)})`)
+      const isBuild = e.name === 'Bash' && String(e.command ?? '').includes('vfx-sdk build')
+      const label = e.name === 'Bash' ? (isBuild ? 'Compilando o efeito' : /^python3?\s/.test(String(e.command ?? '')) ? 'Analisando o áudio de referência (Python)' : /^vfx-sdk\s/.test(String(e.command ?? '')) ? `Usando o SDK (${String(e.command ?? '').split('\n')[0].slice(0, 60)})` : `Lendo arquivos (${String(e.command ?? '').split('\n')[0].slice(0, 60)})`)
         : e.name === 'Write' ? `Escrevendo ${e.file}${e.lines ? ` (${e.lines} linhas)` : ''}`
-          : `${VERB[e.name] ?? e.name} ${e.file ?? ''}`.trim()
+          : `${verb(e.name)} ${e.file ?? ''}`.trim()
       return { ...(isBuild ? setPhase(s, 'building') : e.name === 'Bash' ? setPhase(s, s.phase === 'understanding' ? 'reading' : s.phase) : s),
                steps: patchTool(s.steps, e.id, () => ({ label })) }
     }

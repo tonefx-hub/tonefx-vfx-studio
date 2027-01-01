@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, project_zip, projects, publication, references, sdk
+from . import __version__, ai_login, clips, desktop_bundle, live, login, mcp, params, pedals, project_zip, projects, publication, references, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
@@ -270,6 +270,14 @@ def get_project(pid: str):
         _not_found(pid)
     p["ai"] = ASSISTANT.state(pid)["ai"]
     return p
+
+
+@app.get("/api/projects/{pid}/live")
+async def project_live(pid: str, request: Request):
+    """kept open by the editor: an event each time the effect changes on disk or an MCP agent works on it (live.py)"""
+    _folder(pid)
+    return StreamingResponse(live.stream(pid, request.is_disconnected), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache"})
 
 
 @app.put("/api/projects/{pid}")

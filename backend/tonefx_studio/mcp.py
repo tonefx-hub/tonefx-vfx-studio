@@ -1,5 +1,5 @@
 """Local MCP tools, using the same validation and SDK operations as the web editor."""
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from functools import wraps
 import inspect
 
@@ -9,13 +9,29 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
+from . import live
+
 server = FastMCP(
     "tonefx-studio", stateless_http=True, json_response=True, streamable_http_path="/",
-    instructions="""Create guitar effects in C using the installed ToneFX VFX SDK.
-Workflow: list_pedals, get_sdk and list_templates; choose a pedal and one of its blocks;
-create_effect, edit with save_effect, then build_effect and test_effect. Read build diagnostics
-and fix the code until it passes. Descriptions should be in Portuguese. The user listens to
-the result and publishes through the Studio interface.""",
+    instructions="""Create and edit guitar effects in C using the installed ToneFX VFX SDK, together with the person who has the Studio open.
+
+Which effect: when the person says "this effect", "the open code" or names none, call get_open_effect. It returns what is open in
+the editor, with its current source and last build. If nothing is open, use list_effects, or ask.
+
+Editing an effect:
+1. Read it right before changing it (get_open_effect or get_effect): the person may have typed since your last read. Read get_sdk
+   once before writing code.
+2. Change parts with edit_effect; use save_effect only to rewrite the whole source. Do not undo changes you did not make.
+   The knobs are the params block in the C source: change them there.
+3. build_effect. Read the diagnostics, fix and build again until ok is true.
+4. test_effect with a clip from list_recordings and check the statistics (silence, clipping, level).
+5. Say in a few words what changed and ask the person to listen.
+The editor follows you: each save, edit and build shows up there by itself. Do not ask the person to reload or paste code. Make
+small steps, so they can follow.
+
+Creating an effect: list_pedals, get_sdk and list_templates; choose a pedal and one of its blocks; create_effect; then edit as above.
+
+Descriptions should be in Portuguese. The person publishes through the Studio interface.""",
     transport_security=TransportSecuritySettings(
         allowed_hosts=["localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*", "[::1]", "[::1]:*"],
         allowed_origins=["http://localhost", "http://localhost:*", "http://127.0.0.1", "http://127.0.0.1:*", "http://[::1]", "http://[::1]:*"],
@@ -36,9 +52,11 @@ def tool(*, readonly=False):
     def register(fn):
         @wraps(fn)
         async def call(*args, **kwargs):
+            pid = None if readonly else inspect.signature(fn).bind(*args, **kwargs).arguments.get("id")
             try:
-                result = fn(*args, **kwargs)
-                return await result if inspect.isawaitable(result) else result
+                with live.working(pid, fn.__name__) if pid else nullcontext():
+                    result = fn(*args, **kwargs)
+                    return await result if inspect.isawaitable(result) else result
             except HTTPException as e:
                 detail = e.detail
                 raise ToolError(detail.get("message", str(detail)) if isinstance(detail, dict) else str(detail)) from None
@@ -82,6 +100,16 @@ def get_effect(id: str) -> dict:
     return api().get_project(id)
 
 
+@tool(readonly=True)
+def get_open_effect() -> dict:
+    """The effect open in the Studio's editor now: source, manifest, parameters and build report. Use it when the person says
+    "this effect" or "the open code". `also_open` lists the ids open in other windows."""
+    ids = live.open_effects()
+    if not ids:
+        return {"open": False, "message": "No effect is open in the editor. Use list_effects, or ask the person to open one."}
+    return {"open": True, "effect": api().get_project(ids[0]), "also_open": ids[1:]}
+
+
 @tool()
 async def create_effect(title: str, pedal: str, block: str, template: str = "blank") -> dict:
     """Create an effect for a pedal and block from list_pedals (for example gp150 and DRIVE)."""
@@ -90,8 +118,19 @@ async def create_effect(title: str, pedal: str, block: str, template: str = "bla
 
 @tool()
 def save_effect(id: str, source: str | None = None, manifest: dict | None = None, title: str | None = None) -> dict:
-    """Save source and/or manifest parameters. Does not build the effect."""
+    """Save the whole source and/or the manifest. It replaces what is there: read the effect right before. Does not build."""
     return api().save_project(id, api().SaveProject(source=source, manifest=manifest, title=title))
+
+
+@tool()
+def edit_effect(id: str, old_text: str, new_text: str) -> dict:
+    """Replace one part of the effect's C source and save. old_text must be in the current source exactly once: include enough
+    lines around it. Prefer this to save_effect: what the person changed elsewhere is kept. Does not build the effect."""
+    source = api().get_project(id)["source"]
+    found = source.count(old_text) if old_text else 0
+    if found != 1:
+        raise ToolError("old_text was found %d times in the current source, it must be there once: read the effect again" % found)
+    return api().save_project(id, api().SaveProject(source=source.replace(old_text, new_text)))
 
 
 @tool()

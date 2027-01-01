@@ -113,7 +113,7 @@ versions the studio has seen; Verified submissions are read back from the market
 
 ## Connect an agent through MCP
 
-On the home screen, use **Conectar agente de IA (MCP)**. The dialog shows the command for Claude Code and the settings for Codex,
+On the home screen, use **Conectar agente de IA (MCP)**, or the **MCP** button at the top of the editor. The dialog shows the command for Claude Code and the settings for Codex,
 Cursor and VS Code, with the port of the running instance.
 
 On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. Open that folder in
@@ -132,6 +132,9 @@ To make the file without the interface: `python -m tonefx_studio.desktop_bundle 
 The agent runs on the same computer and connects to `/mcp/` over Streamable HTTP, with the header `x-tonefx-studio: 1`. It can look
 up the SDK and the pedals, create and edit effects, build and render tests. Publishing stays in the studio's interface. Keep the
 server running while you use the agent.
+
+With an effect open in the editor, just ask for the change: the agent finds the open effect by itself (`get_open_effect`), and what
+it edits, builds or tests shows up in the editor at once. If you were typing at that moment, the editor asks which version to keep.
 
 ## Extras (optional)
 

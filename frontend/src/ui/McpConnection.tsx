@@ -70,7 +70,8 @@ export function McpConnection({ workspace, effect, onClose }: { workspace: strin
         <h3 className="font-semibold text-white">Claude Desktop</h3>
         <ol className="list-decimal pl-5 space-y-1">
           <li>Baixe a extensão (<code>tonefx-studio.mcpb</code>).</li>
-          <li>No Claude Desktop, abra <strong className="text-white">Configurações → Aplicativo para desktop → Extensões</strong> (ou <strong className="text-white">Gerenciar</strong>, ao lado de Extensões).</li>
+          <li>No Claude Desktop, abra <strong className="text-white">Configurações → Aplicativo para desktop</strong>.</li>
+          <li>Vá até o final da página e, em <strong className="text-white">Extensões</strong>, clique em <strong className="text-white">Gerenciar</strong>.</li>
           <li>Em <strong className="text-white">Configurações avançadas</strong>, clique em <strong className="text-white">Instalar extensão</strong> e escolha o arquivo baixado.</li>
           <li>Confirme a instalação. O endereço do Studio já vem preenchido.</li>
         </ol>

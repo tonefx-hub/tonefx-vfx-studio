@@ -120,8 +120,8 @@ On start, the studio writes `.mcp.json` in the workspace folder with the HTTP co
 a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
 wrote follows port changes.
 
-For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app →
-Extensions (or Manage, next to Extensions) → Advanced settings → Install Extension, choose the downloaded `.mcpb` and confirm.
+For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app,
+scroll to the end of the page and, under Extensions, click Manage. Then Advanced settings → Install Extension, choose the downloaded `.mcpb` and confirm.
 The plugin upload screen is a different one and refuses this file. The extension uses the Node.js bundled with Claude Desktop
 and already carries the address of this instance. If the port changes, update the address in the extension's settings or
 download the package again. The studio must stay open on the same computer.

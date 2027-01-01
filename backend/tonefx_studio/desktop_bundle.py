@@ -46,7 +46,7 @@ def build(host: str, port: int) -> bytes:
         bundle.writestr("server/connector.cjs", (files("tonefx_studio") / "desktop" / "connector.cjs").read_bytes())
         bundle.writestr("README.md", f"""# ToneFX VFX Studio para Claude Desktop
 
-1. No Claude Desktop, abra Configurações → Aplicativo para desktop → Extensões (ou Gerenciar, ao lado de Extensões).
+1. No Claude Desktop, abra Configurações → Aplicativo para desktop. Vá até o final da página e, em Extensões, clique em Gerenciar.
    Em Configurações avançadas, clique em Instalar extensão, escolha tonefx-studio.mcpb e confirme.
    "Fazer upload de plugin" é outra tela e não aceita este arquivo.
 2. Mantenha o endereço preenchido ({url}) e ative a extensão.

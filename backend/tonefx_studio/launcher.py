@@ -61,7 +61,7 @@ def splash(opening) -> None:
         canvas = tkinter.Canvas(root, width=w, height=h, highlightthickness=0, background="#0B0F17")
         canvas.pack()
         canvas.create_image(0, 0, image=image, anchor="nw")
-        canvas.create_text(w - 16, h - 18, text="Abrindo o estúdio…", fill="#9CA3AF", anchor="e", font=("Segoe UI", 10))
+        canvas.create_text(w - 16, h - 18, text="Opening the studio…", fill="#9CA3AF", anchor="e", font=("Segoe UI", 10))
         bar = canvas.create_rectangle(0, h - 3, 0, h, fill="#38BDF8", width=0)
         root.attributes("-topmost", True)
         root.deiconify()

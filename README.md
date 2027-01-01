@@ -116,6 +116,9 @@ versions the studio has seen; Verified submissions are read back from the market
 On the home screen, use **Conectar agente de IA (MCP)**, or the **MCP** button at the top of the editor. The dialog shows the command for Claude Code and the settings for Codex,
 Cursor and VS Code, with the port of the running instance.
 
+The Windows installer already connects Claude Code (option **Connect Claude Code (MCP)**): the tools are there in any folder, with the
+studio open on the default port. To undo it: `claude mcp remove --scope user tonefx-studio`.
+
 On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. Open that folder in
 a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
 wrote follows port changes.

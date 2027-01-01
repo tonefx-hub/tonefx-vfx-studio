@@ -7,9 +7,9 @@ $PY_SHA = '96159fcb523ae404b707186a75b4104ee23851e476a5e838e14584cf1e03f981'
 $PY_ACCEPTED = '3.13', '3.12', '3.14', '3.11', '3.10'      # the ones with every library ready-made, in order of preference
 
 # $S: Log (queue), Steps (id -> waiting|now|ok|warning|error), Note (id -> text), Percent (-1: unknown), Cancel, CanCancel
-function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Desktop) {
+function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Mcp, [bool]$Desktop) {
     $s = [hashtable]::Synchronized(@{
-        Source = $Source; Target = $Target; Claude = $Claude; Desktop = $Desktop
+        Source = $Source; Target = $Target; Claude = $Claude; Mcp = $Mcp; Desktop = $Desktop
         Log = (New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]')
         Percent = -1; Cancel = $false; CanCancel = $true; Finished = $false; Result = ''; Error = ''
         Steps = [hashtable]::Synchronized(@{}); Note = [hashtable]::Synchronized(@{})
@@ -190,7 +190,7 @@ function Find-Claude {
     if ($inPath) { return $inPath.Path }
 }
 
-function Step-Claude {
+function Install-Claude {
     $claude = Find-Claude
     if ($claude) { Say "Claude Code found: $claude"; Note 'already installed'; return }
     if (-not $S.Claude) { Note 'not installed, as you chose'; $S.Steps['claude'] = 'warning'; return }
@@ -204,7 +204,25 @@ function Step-Claude {
         if ($f) { $f.Refresh(); Note ('downloading and installing: {0:N0} MB' -f ($f.Length / 1MB)) }
     }
     if ($code -ne 0 -or -not (Find-Claude)) { throw 'Claude Code was not installed. The studio works without it, only the AI assistant stays off.' }
-    Note 'installed; sign in from the studio'
+    Note 'installed'
+}
+
+# the studio's tools in the person's own Claude Code, in any folder (user scope). The studio's AI assistant does not need it.
+# An entry that is already there is left as it is: the person may have changed it
+function Connect-Claude {
+    $claude = Find-Claude
+    if (-not $claude) { return }
+    $before = $S.Note['claude']; $script:said = ''
+    Note 'connecting to the studio (MCP)'
+    $code = Invoke-Program $claude 'mcp add --transport http --scope user tonefx-studio http://127.0.0.1:8160/mcp/ --header "x-tonefx-studio: 1"' {
+        param($line) $script:said += $line; $false }
+    if ($code -eq 0 -or $script:said -match 'already exists') { Note "$before; connected (MCP)" }
+    else { $S.Steps['claude'] = 'warning'; Note "$before; not connected (MCP): see the details" }
+}
+
+function Step-Claude {
+    Install-Claude
+    if ($S.Mcp) { Connect-Claude }
 }
 
 # builds a real effect in a temporary folder: it is what shows that the compiler works on this computer

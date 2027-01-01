@@ -53,7 +53,7 @@ def test_cli_login_stream_and_completion(monkeypatch, tmp_path, exit_code, signe
         assert (await login.start())["state"] == "waiting"
         await login.start()
         assert len(calls) == 1
-        assert calls[0][0] == ("claude", "auth", "login")
+        assert calls[0][0] == (ai.claude_command(), "auth", "login")
         assert calls[0][1]["env"]["CLAUDE_CONFIG_DIR"] == str(tmp_path / "claude")
 
         proc.stdout.feed_data(b"https://example.com/untrusted\n\x1b]8;;https://claude.ai/oauth/")

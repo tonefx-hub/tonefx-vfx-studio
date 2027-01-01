@@ -1,0 +1,114 @@
+# A version tag: test, build the Windows packages, install them on a clean Windows and publish the release.
+# Started by hand it does the same and publishes nothing.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: python -m pip install uv && sudo apt-get update -q && sudo apt-get install -yq imagemagick
+      - id: tag
+        env:
+          TYPE: ${{ github.ref_type }}
+          NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$TYPE" != tag ]; then NAME=v$(sed -nE 's/^version = "(.*)"$/\1/p' pyproject.toml | head -1); fi
+          echo "tag=$NAME" >>"$GITHUB_OUTPUT"
+      - env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: scripts/build_release.sh "$TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/release/
+          if-no-files-found: error
+
+  # the small installer, in the PowerShell 5.1 of Windows, downloading from a local copy of the release
+  install:
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Install
+        shell: powershell
+        env:
+          TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          foreach ($d in 'latest\download', "download\$env:TAG") {
+            New-Item -ItemType Directory -Force "site\$d" | Out-Null
+            Copy-Item release\* "site\$d"
+          }
+          $server = Start-Process python -ArgumentList '-m http.server 8123 --bind 127.0.0.1 --directory site' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          Expand-Archive release\tonefx-vfx-studio-instalar.zip setup
+          $p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File setup\tonefx-vfx-studio-instalador\instalador\instalar.ps1 -Auto -Releases http://127.0.0.1:8123'
+          $null = $p.Handle
+          $ended = $p.WaitForExit(1200000)
+          Get-Content "$env:TEMP\tonefx-instalacao.log" -Encoding UTF8 -ErrorAction SilentlyContinue
+          Stop-Process -Id $server.Id
+          if (-not $ended) { throw 'the installer did not finish' }
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+      - name: Open the studio
+        shell: powershell
+        run: |
+          $python = "$env:LOCALAPPDATA\Programs\ToneFX VFX Studio\venv\Scripts\python.exe"
+          $studio = Start-Process $python -ArgumentList '-m tonefx_studio --no-open --no-sdk-update' -PassThru -WindowStyle Hidden
+          for ($i = 0; $i -lt 60; $i++) {
+            try { $r = Invoke-RestMethod http://127.0.0.1:8160/api/health; break } catch { Start-Sleep 1 }
+          }
+          if (-not $r.ok) { throw 'the studio did not answer' }
+          if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8160/).Content -notmatch '<div id="root"') { throw 'no interface' }
+          Stop-Process -Id $studio.Id
+
+  publish:
+    needs: [test, package, install]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre=(); case "$TAG" in *-*) pre=(--prerelease);; esac
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes "${pre[@]}"

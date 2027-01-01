@@ -1,7 +1,7 @@
 # ToneFX VFX Studio
 
 A local studio to create, build, hear and publish guitar effects (VFX format) for multi-effects pedals. It runs on your own
-computer (Linux; Windows not verified yet). Underneath is the
+computer, on Linux or Windows. Underneath is the
 [ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): the studio only shows and drives what the SDK
 does, through `vfx-sdk <command> --json`.
 
@@ -11,6 +11,8 @@ The interface is in Portuguese; the button names below are quoted as they appear
 
 ## Install and run
 
+On Linux:
+
 ```sh
 git clone https://github.com/tonefx-hub/tonefx-vfx-studio.git && cd tonefx-vfx-studio
 python3 -m venv .venv && . .venv/bin/activate
@@ -19,7 +21,34 @@ cd frontend && npm install && npm run build && cd ..
 tonefx-studio                    # opens http://localhost:8160
 ```
 
+On Windows, in PowerShell, with [Python](https://www.python.org/downloads/windows/) 3.10 or newer,
+[Git for Windows](https://git-scm.com/download/win) and [Node.js](https://nodejs.org/) installed:
+
+```powershell
+git clone https://github.com/tonefx-hub/tonefx-vfx-studio.git
+cd tonefx-vfx-studio
+py -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+cd frontend; npm install; npm run build; cd ..
+.venv\Scripts\tonefx-studio
+```
+
+Clone into a short path, such as `C:\Users\you\tonefx-vfx-studio`: in a very deep folder Windows cannot load some of the
+libraries (`DLL load failed ... filename or extension is too long`). Git is also what installs and updates the SDK. The AI
+assistant finds Claude Code installed either way, `claude.exe` or the `claude.cmd` of npm.
+
+There are also packages for Windows x64 that need none of this. Each [release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases)
+has `tonefx-vfx-studio-instalar.zip`, which downloads the latest release, checks its SHA-256 and installs it. The other two are
+made on Linux from committed code:
+
+- `scripts/build_windows_installer.sh`: a small `.zip`. `INSTALAR.bat` opens a window that installs Python (if there is none),
+  the libraries and Claude Code, for the current user only, and creates the shortcuts.
+- `scripts/build_windows.sh`: a large, portable `.zip` with Python and the libraries inside. `INICIAR.bat` opens the studio.
+
 If port 8160 is taken, use `tonefx-studio --port 8161`.
+
+`tonefx-studio --window` opens the studio in a window of its own, without tabs or address bar, and stops it when the window is
+closed. It uses the Chrome, Edge or Chromium already installed; without one, the studio opens in the default browser.
 
 To work on the interface: `cd frontend && npm run dev` (page on :5173, the API stays on :8160).
 
@@ -78,10 +107,11 @@ On start, the studio writes `.mcp.json` in the workspace folder with the HTTP co
 a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
 wrote follows port changes.
 
-For **Claude Desktop**, use **Instalar no Claude Desktop** in the same window. Open the downloaded `.mcpb` and confirm the
-installation. The extension uses the Node.js bundled with Claude Desktop and already carries the address of this instance. If the
-port changes, update the address in the extension's settings or download the package again. The studio must stay open on the same
-computer.
+For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app →
+Extensions (or Manage, next to Extensions) → Advanced settings → Install Extension, choose the downloaded `.mcpb` and confirm.
+The plugin upload screen is a different one and refuses this file. The extension uses the Node.js bundled with Claude Desktop
+and already carries the address of this instance. If the port changes, update the address in the extension's settings or
+download the package again. The studio must stay open on the same computer.
 
 To make the file without the interface: `python -m tonefx_studio.desktop_bundle --port 8160` (saved as
 `dist/tonefx-studio.mcpb`). The package holds only the local connector, not your effects or credentials.
@@ -113,10 +143,24 @@ tests/                   the API against the real SDK (builds, tests and renders
 ## Tests
 
 ```sh
-pip install -e ".[dev]" && pytest
+pip install -e ".[dev]" && pytest          # Windows: .venv\Scripts\python -m pytest
 ```
 
-The tests use a temporary folder for the studio and touch neither your workspace nor your account.
+The tests use a temporary folder for the studio and touch neither your workspace nor your account. On Windows, pytest may print
+`Windows fatal exception: access violation` from inside unicorn (the emulator): the library handles it and the tests go on.
+
+## Publishing a release
+
+Set the same version in `pyproject.toml` and `backend/tonefx_studio/__init__.py`, commit, then push the tag:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` runs the tests, builds the packages (`scripts/build_release.sh`), installs them on a clean Windows
+and only then publishes the release. Started by hand (Actions → Release → Run workflow), it does all of that and publishes nothing.
+A tag with a hyphen (`v0.2.0-rc1`) becomes a pre-release, which the installer does not pick. The SHA-256 protects against a damaged
+download, not against someone with access to the GitHub account.
 
 ## License
 

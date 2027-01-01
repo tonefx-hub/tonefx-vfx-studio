@@ -22,6 +22,8 @@ def _env():
     here = Path(sys.executable).parent
     # the venv's own scripts first, so an agent running `vfx-sdk` gets this SDK (Windows keeps them in Scripts/)
     env["PATH"] = os.pathsep.join([str(here), str(here / "Scripts"), env.get("PATH", "")])
+    env["PYTHONUTF8"] = "1"                     # the JSON is read as UTF-8; a pipe on Windows defaults to the ANSI code page
+    env.pop("PYTHONIOENCODING", None)
     return env
 
 

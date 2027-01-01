@@ -4,6 +4,7 @@ extras (extras/<id>/), loaded only when they are installed."""
 import asyncio
 import json
 import math
+import mimetypes
 import re
 from pathlib import Path
 from typing import Literal
@@ -36,6 +37,10 @@ TEMPLATES = [
 
 
 LAN_COOKIE = "tfx_k"
+
+# Windows takes these from the registry, where another program may have left .js as text/plain: the browser then refuses the page
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 
 def _lan_token_ok(request: Request, host: str) -> str | None:

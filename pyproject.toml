@@ -15,6 +15,7 @@ dependencies = [
   "fastapi>=0.110",
   "uvicorn[standard]>=0.29",
   "mcp>=1.28,<2",
+  "webui2==2.5.8",                 # the window of --window; window.py adjusts how this version finds its library
 ]
 
 [project.optional-dependencies]

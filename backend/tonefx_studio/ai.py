@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -13,6 +14,39 @@ from . import params, projects
 from .config import AI_CONFIG, WORKSPACE
 
 MODEL = os.environ.get("TONEFX_STUDIO_MODEL", "")          # empty: the default of the account
+
+
+# without Git for Windows the CLI has no Bash tool, only PowerShell. A name it does not have is ignored
+SHELLS = ("Bash", "PowerShell") if sys.platform == "win32" else ("Bash",)
+
+
+def claude_path() -> str | None:
+    """where the CLI is. On Windows its own installer leaves it in ~/.local/bin, which may not be in PATH"""
+    found = shutil.which("claude")
+    if not found and sys.platform == "win32":
+        native = Path.home() / ".local" / "bin" / "claude.exe"
+        found = str(native) if native.is_file() else None
+    return found
+
+
+def claude_command() -> str:
+    """how to start the CLI. Windows does not find claude.cmd (npm) by the bare name, only claude.exe: give it the full path"""
+    return (claude_path() or "claude") if sys.platform == "win32" else "claude"
+
+
+def stop(proc) -> None:
+    """end the CLI. Through claude.cmd the CLI is a child of cmd.exe, and Windows does not end children with their parent"""
+    if sys.platform == "win32" and getattr(proc, "pid", None):
+        try:
+            done = subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=10)
+            if done.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        proc.terminate()
+    except ProcessLookupError:
+        pass
 
 
 class Run:
@@ -40,7 +74,7 @@ class Assistant:
         self.seq = 0
 
     def available(self) -> bool:
-        return shutil.which("claude") is not None
+        return claude_path() is not None
 
     def signed_in(self) -> bool:
         return bool(os.environ.get("ANTHROPIC_API_KEY")) or (AI_CONFIG / ".credentials.json").is_file()
@@ -79,17 +113,19 @@ class Assistant:
             return False
         run.status = "cancelled"
         if run.proc and run.proc.returncode is None:
-            run.proc.terminate()
+            stop(run.proc)
         return True
 
     # ---- the run
 
     def _args(self, run: Run) -> list[str]:
-        task = self._task(run)
-        return ["claude", "-p", task, "--output-format", "stream-json", "--verbose",
+        # On Windows the request goes through stdin: a .cmd cuts an argument at the first line break and expands % in it
+        task = [] if sys.platform == "win32" else [self._task(run)]
+        return [claude_command(), "-p", *task, "--output-format", "stream-json", "--verbose",
                 "--permission-mode", "acceptEdits",
-                "--tools", "Read", "Edit", "Write", "Glob", "Grep", "Bash",
-                "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep", "Bash(vfx-sdk *)"] + (["--model", MODEL] if MODEL else [])
+                "--tools", "Read", "Edit", "Write", "Glob", "Grep", *SHELLS,
+                "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
+                *("%s(vfx-sdk *)" % s for s in SHELLS)] + (["--model", MODEL] if MODEL else [])
 
     def _task(self, run: Run) -> str:
         f = "effects/%s/effect.c" % run.pid
@@ -102,6 +138,8 @@ class Assistant:
         env["CLAUDE_CONFIG_DIR"] = str(AI_CONFIG)
         here = Path(sys.executable).parent
         env["PATH"] = os.pathsep.join([str(here), str(here / "Scripts"), env.get("PATH", "")])
+        env["PYTHONUTF8"] = "1"                   # what vfx-sdk prints to the CLI is read back as UTF-8
+        env.pop("PYTHONIOENCODING", None)
         return env
 
     async def _execute(self, run: Run):
@@ -110,10 +148,19 @@ class Assistant:
         await run.emit({"t": "init", "model": MODEL or "conta padrão"})
         names: dict[str, str] = {}
         cmds: dict[str, str] = {}
+        given = self._task(run).encode("utf-8") if sys.platform == "win32" else None
         try:
             run.proc = await asyncio.create_subprocess_exec(
                 *self._args(run), cwd=str(WORKSPACE), env=self._env(),
-                stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                stdin=asyncio.subprocess.PIPE if given else asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            if given:
+                try:
+                    run.proc.stdin.write(given)
+                    await run.proc.stdin.drain()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass                          # it ended before reading: its exit code and stderr say why
+                run.proc.stdin.close()
             err_task = asyncio.create_task(run.proc.stderr.read())
             async for raw in run.proc.stdout:
                 line = raw.decode("utf-8", "replace").strip()
@@ -159,6 +206,7 @@ class Assistant:
 
     async def _tool_use(self, run: Run, b: dict, names: dict, cmds: dict):
         tid, name, inp = b.get("id", ""), b.get("name", ""), b.get("input") or {}
+        name = "Bash" if name in SHELLS else name                # the screens know one shell
         names[tid] = name
         cmds[tid] = str(inp.get("command") or "")
         await run.emit({"t": "tool_start", "id": tid, "name": name})

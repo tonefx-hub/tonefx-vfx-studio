@@ -22,7 +22,7 @@ def test_a_broken_extra_does_not_stop_the_others(tmp_path):
         "def register(app):\n"
         "    @app.get('/api/extras/good')\n"
         "    def good():\n"
-        "        return {'ok': True}\n")
+        "        return {'ok': True}\n", encoding="utf-8")
     app = FastAPI()
     loaded = load_extras(app, root=tmp_path)
     assert [e["id"] for e in loaded] == ["b-good"]

@@ -18,12 +18,12 @@ The interface is in Portuguese; the button names below are quoted as they appear
 
 1. Download [`tonefx-vfx-studio-launcher.zip`](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest/download/tonefx-vfx-studio-launcher.zip)
    and extract all of it.
-2. Open `INSTALAR.bat`. A window installs Python (if there is none), the libraries and Claude Code, for the current user only. It
+2. Open `START.bat`. A window installs Python (if there is none), the libraries and Claude Code, for the current user only. It
    needs the internet and about 1.5 GB.
 3. Open **ToneFX VFX Studio** from the Start menu or the desktop.
 
 To use it without installing, get `tonefx-vfx-studio-<version>-windows-x64-portatil.zip` (168 MB) from the
-[latest release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest), extract all of it and open `INICIAR.bat`.
+[latest release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest), extract all of it and open `START.bat`.
 
 ## From source
 

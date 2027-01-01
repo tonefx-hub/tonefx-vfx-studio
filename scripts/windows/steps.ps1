@@ -1,12 +1,12 @@
-# As etapas da instalação, sem janela: instalar.ps1 as executa em segundo plano e desenha o que elas escrevem em $S.
-# Roda no PowerShell 5.1, o que vem com o Windows.
+# The installation steps, with no window: install.ps1 runs them in the background and draws what they write in $S.
+# Runs in PowerShell 5.1, the one that comes with Windows.
 
 $PY_VERSION = '3.13.12'
 $PY_URL = "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-amd64.exe"
 $PY_SHA = '96159fcb523ae404b707186a75b4104ee23851e476a5e838e14584cf1e03f981'
-$PY_ACCEPTED = '3.13', '3.12', '3.14', '3.11', '3.10'      # as que têm todas as bibliotecas prontas, na ordem de preferência
+$PY_ACCEPTED = '3.13', '3.12', '3.14', '3.11', '3.10'      # the ones with every library ready-made, in order of preference
 
-# $S: Log (fila), Steps (id -> espera|agora|ok|aviso|erro), Note (id -> texto), Percent (-1: sem medida), Cancel, CanCancel
+# $S: Log (queue), Steps (id -> waiting|now|ok|warning|error), Note (id -> text), Percent (-1: unknown), Cancel, CanCancel
 function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Desktop) {
     $s = [hashtable]::Synchronized(@{
         Source = $Source; Target = $Target; Claude = $Claude; Desktop = $Desktop
@@ -14,15 +14,15 @@ function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Deskt
         Percent = -1; Cancel = $false; CanCancel = $true; Finished = $false; Result = ''; Error = ''
         Steps = [hashtable]::Synchronized(@{}); Note = [hashtable]::Synchronized(@{})
     })
-    foreach ($id in 'python', 'app', 'libs', 'claude', 'check') { $s.Steps[$id] = 'espera'; $s.Note[$id] = '' }
+    foreach ($id in 'python', 'app', 'libs', 'claude', 'check') { $s.Steps[$id] = 'waiting'; $s.Note[$id] = '' }
     $s
 }
 
 function Say([string]$text) { $S.Log.Enqueue($text) }
 function Note([string]$text) { $S.Note[$S.Now] = $text }
-function Stop-IfCancelled { if ($S.Cancel) { throw 'cancelado' } }
+function Stop-IfCancelled { if ($S.Cancel) { throw 'cancelled' } }
 
-# um programa sem janela, com a saída linha a linha no registro. Devolve o código de saída
+# a program with no window, its output going to the log line by line. Returns the exit code
 function Invoke-Program([string]$Exe, [string]$Arguments, [scriptblock]$OnLine, [scriptblock]$OnWait, [string]$Folder) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $Exe; $info.Arguments = $Arguments
@@ -42,7 +42,7 @@ function Invoke-Program([string]$Exe, [string]$Arguments, [scriptblock]$OnLine, 
             $k = [System.Diagnostics.Process]::Start((New-Object System.Diagnostics.ProcessStartInfo -Property @{
                 FileName = 'taskkill.exe'; Arguments = "/PID $($p.Id) /T /F"; UseShellExecute = $false; CreateNoWindow = $true }))
             [void]$k.WaitForExit(10000)
-            throw 'cancelado'
+            throw 'cancelled'
         }
         $idle = $true
         foreach ($r in @($readers)) {
@@ -57,7 +57,7 @@ function Invoke-Program([string]$Exe, [string]$Arguments, [scriptblock]$OnLine, 
         }
         if ($idle) {
             if ($OnWait) { & $OnWait }
-            # um filho que ficou aberto pode segurar a saída: não esperar por ele
+            # a child left running may hold the output open: do not wait for it
             if ($p.HasExited) { if (-not $ended) { $ended = Get-Date } elseif (((Get-Date) - $ended).TotalSeconds -gt 5) { break } }
             Start-Sleep -Milliseconds 60
         }
@@ -67,7 +67,7 @@ function Invoke-Program([string]$Exe, [string]$Arguments, [scriptblock]$OnLine, 
 }
 
 function Get-Download([string]$Url, [string]$File, [string]$Sha) {
-    Say "Baixando $Url"
+    Say "Downloading $Url"
     $request = [Net.WebRequest]::Create($Url)
     $request.Timeout = 30000; $request.ReadWriteTimeout = 30000
     $answer = $request.GetResponse()
@@ -79,17 +79,17 @@ function Get-Download([string]$Url, [string]$File, [string]$Sha) {
             $to.Write($buffer, 0, $n); $got += $n
             if ($answer.ContentLength -gt 0) {
                 $S.Percent = [int](100 * $got / $answer.ContentLength)
-                Note ('baixando: {0:N0} de {1:N0} MB' -f ($got / 1MB), ($answer.ContentLength / 1MB))
+                Note ('downloading: {0:N0} of {1:N0} MB' -f ($got / 1MB), ($answer.ContentLength / 1MB))
             }
         }
     } finally { $to.Dispose(); $from.Dispose(); $answer.Dispose(); $S.Percent = -1 }
     $sha256 = [Security.Cryptography.SHA256]::Create(); $read = [IO.File]::OpenRead($File)
     try { $found = ([BitConverter]::ToString($sha256.ComputeHash($read)) -replace '-', '').ToLower() } finally { $read.Dispose() }
-    if ($found -ne $Sha) { Remove-Item -LiteralPath $File -Force; throw 'O arquivo baixado não confere com o oficial. Tente de novo.' }
+    if ($found -ne $Sha) { Remove-Item -LiteralPath $File -Force; throw 'The downloaded file does not match the official one. Try again.' }
 }
 
-# um Python de 64 bits que serve, entre os registrados no Windows e os do PATH. A versão da loja fica de fora: ela
-# guarda os arquivos em pastas próprias, e o atalho "python" do Windows só abre a loja
+# a 64-bit Python that will do, among the ones registered in Windows and in PATH. The Store version is left out: it keeps
+# its files in folders of its own, and the "python" alias of Windows only opens the Store
 function Find-Python {
     $found = @()
     foreach ($root in 'HKCU:\Software\Python\PythonCore', 'HKLM:\Software\Python\PythonCore') {
@@ -114,21 +114,21 @@ function Find-Python {
 }
 
 function Step-Python {
-    Note 'procurando'
+    Note 'searching'
     $py = Find-Python
-    if ($py) { Say "Python $($py.Version) encontrado: $($py.Exe)"; Note "$($py.Version), já instalado" }
+    if ($py) { Say "Python $($py.Version) found: $($py.Exe)"; Note "$($py.Version), already installed" }
     else {
         $file = Join-Path $S.Temp "python-$PY_VERSION-amd64.exe"
         Get-Download $PY_URL $file $PY_SHA
-        Note "instalando o Python $PY_VERSION"
-        $S.CanCancel = $false                      # interromper o instalador do Python o deixaria pela metade
+        Note "installing Python $PY_VERSION"
+        $S.CanCancel = $false                      # stopping the Python installer would leave it half done
         try {
             $code = Invoke-Program $file '/quiet InstallAllUsers=0 PrependPath=0 Include_launcher=0 Include_test=0 Include_doc=0 Shortcuts=0 AssociateFiles=0'
         } finally { $S.CanCancel = $true }
-        if ($code -ne 0 -and $code -ne 3010) { throw "O instalador do Python terminou com o código $code." }
+        if ($code -ne 0 -and $code -ne 3010) { throw "The Python installer ended with code $code." }
         $py = Find-Python
-        if (-not $py) { throw 'O Python foi instalado, mas não foi encontrado. Reinicie o computador e tente de novo.' }
-        Note "$PY_VERSION instalado"
+        if (-not $py) { throw 'Python was installed but could not be found. Restart the computer and try again.' }
+        Note "$PY_VERSION installed"
     }
     $S.Python = $py.Exe
 }
@@ -136,13 +136,14 @@ function Step-Python {
 function Step-App {
     $app = Join-Path $S.Target 'app'
     $open = @(Get-Process python, pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($S.Target + '\', 'OrdinalIgnoreCase') })
-    # o python do venv pode ser só um iniciador: o estúdio aberto também segura a pasta
-    if ($open.Count) { throw 'O ToneFX Studio está aberto. Feche-o e tente de novo.' }
+    # the venv's python may be only a launcher: an open studio holds the folder too
+    if ($open.Count) { throw 'ToneFX Studio is open. Close it and try again.' }
     [void](New-Item -ItemType Directory -Force -Path $S.Target)
     if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }
-    Say "Copiando o estúdio para $app"
+    Say "Copying the studio to $app"
     Copy-Item -LiteralPath (Join-Path $S.Source 'app') -Destination $app -Recurse -Force
-    foreach ($f in 'INICIAR.bat', 'tonefx.ico') { Copy-Item -LiteralPath (Join-Path $S.Source "instalador\$f") -Destination $S.Target -Force }
+    foreach ($f in 'OPEN.bat', 'tonefx.ico') { Copy-Item -LiteralPath (Join-Path $S.Source "setup\$f") -Destination $S.Target -Force }
+    Remove-Item -LiteralPath (Join-Path $S.Target 'INICIAR.bat') -Force -ErrorAction SilentlyContinue      # its name up to 0.0.3
     Note $S.Target
 }
 
@@ -151,35 +152,35 @@ function Step-Libs {
     $works = $false
     if (Test-Path -LiteralPath $python) { try { $works = (Invoke-Program $python '-m pip --version') -eq 0 } catch { if ($S.Cancel) { throw } } }
     if (-not $works) {
-        Note 'criando o ambiente'
+        Note 'creating the environment'
         if (Test-Path -LiteralPath $venv) { Remove-Item -LiteralPath $venv -Recurse -Force }
-        if ((Invoke-Program $S.Python "-m venv `"$venv`"") -ne 0) { throw 'Não foi possível criar o ambiente do Python.' }
+        if ((Invoke-Program $S.Python "-m venv `"$venv`"") -ne 0) { throw 'Could not create the Python environment.' }
     }
     $script:pip = ''
     [void](Invoke-Program $python '-m pip --version' { param($line) $script:pip += $line; $true })
     $bar = 'off'
     if ($script:pip -match '^pip (\d+)\.(\d+)' -and ([int]$Matches[1] * 100 + [int]$Matches[2]) -ge 2401) { $bar = 'raw' }
-    $list = Join-Path $S.Source 'instalador\requirements.txt'
+    $list = Join-Path $S.Source 'setup\requirements.txt'
     $total = @(Get-Content -LiteralPath $list | Where-Object { $_ -match '^[a-zA-Z0-9].*==' }).Count
     $script:seen = 0
     $common = "-m pip install --disable-pip-version-check --no-input --progress-bar $bar"
-    Note 'baixando as bibliotecas'
+    Note 'downloading the libraries'
     $code = Invoke-Program $python "$common --only-binary :all: --require-hashes -r `"$list`"" {
         param($line)
         if ($line -match '^Progress (\d+) of (\d+)') {
-            if ([int64]$Matches[2] -gt 5MB) { Note ('{0} de até {1}: {2:N0} de {3:N0} MB' -f $script:seen, $total, ([int64]$Matches[1] / 1MB), ([int64]$Matches[2] / 1MB)) }
+            if ([int64]$Matches[2] -gt 5MB) { Note ('{0} of up to {1}: {2:N0} of {3:N0} MB' -f $script:seen, $total, ([int64]$Matches[1] / 1MB), ([int64]$Matches[2] / 1MB)) }
             return $true
         }
         if ($line -match '^(Collecting|Requirement already satisfied)') {
-            $script:seen++; $S.Percent = [Math]::Min(95, [int](95 * $script:seen / $total)); Note "$($script:seen) de até $total"
+            $script:seen++; $S.Percent = [Math]::Min(95, [int](95 * $script:seen / $total)); Note "$($script:seen) of up to $total"
         }
-        if ($line -match '^Installing collected') { $S.Percent = -1; Note 'instalando as bibliotecas' }
+        if ($line -match '^Installing collected') { $S.Percent = -1; Note 'installing the libraries' }
     }
-    if ($code -ne 0) { throw 'Não foi possível instalar as bibliotecas. Verifique a internet e tente de novo.' }
-    $sdk = @(Get-ChildItem -LiteralPath (Join-Path $S.Source 'instalador') -Filter 'tonefx_vfx_sdk-*.whl')[0].FullName
-    if ((Invoke-Program $python "$common --no-deps --no-index --force-reinstall `"$sdk`"") -ne 0) { throw 'Não foi possível instalar o SDK.' }
+    if ($code -ne 0) { throw 'Could not install the libraries. Check the internet connection and try again.' }
+    $sdk = @(Get-ChildItem -LiteralPath (Join-Path $S.Source 'setup') -Filter 'tonefx_vfx_sdk-*.whl')[0].FullName
+    if ((Invoke-Program $python "$common --no-deps --no-index --force-reinstall `"$sdk`"") -ne 0) { throw 'Could not install the SDK.' }
     [IO.File]::WriteAllText((Join-Path $venv 'Lib\site-packages\tonefx-studio.pth'), "../../../app/backend`n")
-    Note 'prontas'
+    Note 'ready'
 }
 
 function Find-Claude {
@@ -191,34 +192,34 @@ function Find-Claude {
 
 function Step-Claude {
     $claude = Find-Claude
-    if ($claude) { Say "Claude Code encontrado: $claude"; Note 'já instalado'; return }
-    if (-not $S.Claude) { Note 'não instalado, como você escolheu'; $S.Steps['claude'] = 'aviso'; return }
-    Note 'baixando'
+    if ($claude) { Say "Claude Code found: $claude"; Note 'already installed'; return }
+    if (-not $S.Claude) { Note 'not installed, as you chose'; $S.Steps['claude'] = 'warning'; return }
+    Note 'downloading'
     $script:folder = Join-Path $env:USERPROFILE '.claude\downloads'
-    # o comando oficial: ele confere o arquivo que baixa, e não mostra o andamento
+    # the official command: it checks the file it downloads, and shows no progress
     $shell = (Get-Process -Id $PID).Path
     $command = "`$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression"
     $code = Invoke-Program $shell "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$command`"" $null {
         $f = Get-ChildItem -LiteralPath $script:folder -Filter 'claude-*.exe' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-        if ($f) { $f.Refresh(); Note ('baixando e instalando: {0:N0} MB' -f ($f.Length / 1MB)) }
+        if ($f) { $f.Refresh(); Note ('downloading and installing: {0:N0} MB' -f ($f.Length / 1MB)) }
     }
-    if ($code -ne 0 -or -not (Find-Claude)) { throw 'O Claude Code não foi instalado. O estúdio funciona sem ele, só o assistente de IA fica desligado.' }
-    Note 'instalado; entre na sua conta pelo estúdio'
+    if ($code -ne 0 -or -not (Find-Claude)) { throw 'Claude Code was not installed. The studio works without it, only the AI assistant stays off.' }
+    Note 'installed; sign in from the studio'
 }
 
-# compila um efeito de verdade, em uma pasta temporária: é o que mostra que o compilador funciona neste computador
+# builds a real effect in a temporary folder: it is what shows that the compiler works on this computer
 function Step-Check {
     $python = Join-Path $S.Target 'venv\Scripts\python.exe'
-    Note 'abrindo os módulos do estúdio'
-    if ((Invoke-Program $python '-c "import tonefx_studio.__main__, tonefx_studio.app, tonefx_studio.window, tonefx_studio.launcher, fastapi, uvicorn, mcp, numpy, tonefx_vfx"') -ne 0) { throw 'O estúdio foi instalado, mas não abre. Veja os detalhes.' }
-    Note 'compilando um efeito de teste'
-    $work = Join-Path $S.Temp 'efeito'; [void](New-Item -ItemType Directory -Force -Path $work)
-    foreach ($c in 'init .', 'new teste --template gain', 'build teste') {
+    Note 'loading the studio'
+    if ((Invoke-Program $python '-c "import tonefx_studio.__main__, tonefx_studio.app, tonefx_studio.window, tonefx_studio.launcher, fastapi, uvicorn, mcp, numpy, tonefx_vfx"') -ne 0) { throw 'The studio was installed but does not open. See the details.' }
+    Note 'building a test effect'
+    $work = Join-Path $S.Temp 'effect'; [void](New-Item -ItemType Directory -Force -Path $work)
+    foreach ($c in 'init .', 'new test --template gain', 'build test') {
         if ((Invoke-Program $python "-m tonefx_vfx $c" $null $null $work) -ne 0) {
-            $S.Steps['check'] = 'aviso'; Note 'o estúdio abre, mas o efeito de teste não compilou: veja os detalhes'; return
+            $S.Steps['check'] = 'warning'; Note 'the studio opens, but the test effect did not build: see the details'; return
         }
     }
-    Note 'um efeito de teste compilou'
+    Note 'a test effect was built'
 }
 
 function New-Shortcuts {
@@ -227,7 +228,7 @@ function New-Shortcuts {
     $wsh = New-Object -ComObject WScript.Shell
     foreach ($place in $places) {
         $link = $wsh.CreateShortcut((Join-Path $place 'ToneFX VFX Studio.lnk'))
-        $link.TargetPath = Join-Path $S.Target 'venv\Scripts\pythonw.exe'      # direto: um .bat piscaria uma janela preta
+        $link.TargetPath = Join-Path $S.Target 'venv\Scripts\pythonw.exe'      # straight to it: a .bat would flash a console window
         $link.Arguments = '-m tonefx_studio.launcher'
         $link.WorkingDirectory = $S.Target
         $link.IconLocation = (Join-Path $S.Target 'tonefx.ico') + ',0'
@@ -240,26 +241,26 @@ function Start-Install {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $S.Temp = Join-Path ([IO.Path]::GetTempPath()) ('tonefx-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
-        if (-not [Environment]::Is64BitOperatingSystem) { throw 'O estúdio precisa do Windows de 64 bits.' }
+        if (-not [Environment]::Is64BitOperatingSystem) { throw 'The studio needs 64-bit Windows.' }
         [void](New-Item -ItemType Directory -Force -Path $S.Temp)
         $steps = [ordered]@{ python = ${function:Step-Python}; app = ${function:Step-App}; libs = ${function:Step-Libs}; claude = ${function:Step-Claude}; check = ${function:Step-Check} }
         foreach ($id in $steps.Keys) {
             Stop-IfCancelled
-            $S.Now = $id; $S.Percent = -1; $S.Steps[$id] = 'agora'
+            $S.Now = $id; $S.Percent = -1; $S.Steps[$id] = 'now'
             try {
                 [void](& $steps[$id])
-                if ($S.Steps[$id] -eq 'agora') { $S.Steps[$id] = 'ok' }
+                if ($S.Steps[$id] -eq 'now') { $S.Steps[$id] = 'ok' }
             } catch {
                 if ($id -ne 'claude' -or $S.Cancel) { throw }
-                $S.Steps[$id] = 'aviso'; Note 'não foi instalado: veja os detalhes'; Say "$($_.Exception.Message)"      # opcional
+                $S.Steps[$id] = 'warning'; Note 'not installed: see the details'; Say "$($_.Exception.Message)"      # optional
             }
         }
-        try { New-Shortcuts } catch { $S.Steps['app'] = 'aviso'; $S.Note['app'] = "sem atalho: abra INICIAR.bat em $($S.Target)"; Say "Atalho: $($_.Exception.Message)" }
+        try { New-Shortcuts } catch { $S.Steps['app'] = 'warning'; $S.Note['app'] = "no shortcut: open OPEN.bat in $($S.Target)"; Say "Shortcut: $($_.Exception.Message)" }
         $S.Result = 'ok'
     } catch {
-        if ($S.Now) { $S.Steps[$S.Now] = 'erro' }
-        if ($S.Cancel) { $S.Result = 'cancelado'; if ($S.Now) { Note 'cancelado' } }
-        else { $S.Result = 'erro'; $S.Error = $_.Exception.Message; Say "ERRO: $($_.Exception.Message)"; Say $_.ScriptStackTrace }
+        if ($S.Now) { $S.Steps[$S.Now] = 'error' }
+        if ($S.Cancel) { $S.Result = 'cancelled'; if ($S.Now) { Note 'cancelled' } }
+        else { $S.Result = 'error'; $S.Error = $_.Exception.Message; Say "ERROR: $($_.Exception.Message)"; Say $_.ScriptStackTrace }
     } finally {
         Remove-Item -LiteralPath $S.Temp -Recurse -Force -ErrorAction SilentlyContinue
         $S.Percent = 100; $S.Finished = $true

@@ -66,10 +66,10 @@ jobs:
         shell: powershell
         run: |
           Expand-Archive release\tonefx-vfx-studio-launcher.zip setup
-          $p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File setup\tonefx-vfx-studio-launcher\instalador\instalar.ps1 -Auto'
+          $p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File setup\tonefx-vfx-studio-launcher\setup\install.ps1 -Auto'
           $null = $p.Handle
           $ended = $p.WaitForExit(1200000)
-          Get-Content "$env:TEMP\tonefx-instalacao.log" -Encoding UTF8 -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\tonefx-install.log" -Encoding UTF8 -ErrorAction SilentlyContinue
           if (-not $ended) { throw 'the installer did not finish' }
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
       - name: Open the studio by its shortcut, without a console window
@@ -132,7 +132,7 @@ jobs:
           cat >notes.md <<EOF
           ## Qual arquivo baixar (Windows de 64 bits)
 
-          - **tonefx-vfx-studio-launcher.zip**: o recomendado. Extraia tudo e abra \`INSTALAR.bat\`. Precisa de internet para instalar.
-          - **tonefx-vfx-studio-$TAG-windows-x64-portatil.zip**: não instala nada. Extraia tudo e abra \`INICIAR.bat\`.
+          - **tonefx-vfx-studio-launcher.zip**: o recomendado. Extraia tudo e abra \`START.bat\`. Precisa de internet para instalar.
+          - **tonefx-vfx-studio-$TAG-windows-x64-portatil.zip**: não instala nada. Extraia tudo e abra \`START.bat\`.
           EOF
           gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes.md --generate-notes "${pre[@]}"

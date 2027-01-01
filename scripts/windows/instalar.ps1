@@ -1,11 +1,12 @@
 # A janela do instalador do ToneFX VFX Studio. As etapas estão em etapas.ps1 e rodam em outra thread.
-# -Auto: começa sozinho e fecha no fim (testes)
-param([switch]$Auto, [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\ToneFX VFX Studio'))
+# -Auto: começa sozinho e fecha no fim; -Releases: outro endereço das versões (testes)
+param([switch]$Auto, [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\ToneFX VFX Studio'), [string]$Releases)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $source = Split-Path -Parent $PSScriptRoot
 . "$PSScriptRoot\etapas.ps1"
+if (-not $Releases) { $Releases = $RELEASES_URL }
 
 function Color([string]$hex) { [Drawing.ColorTranslator]::FromHtml($hex) }
 $back = Color '#16181d'; $panel = Color '#20242b'; $text = Color '#eceff4'; $dim = Color '#9aa3b2'
@@ -13,7 +14,7 @@ $look = @{                                                  # o sinal e a cor de
     espera = @([string][char]0x25CB, $dim);   agora = @([string][char]0x25BA, (Color '#ffb454')); ok = @([string][char]0x2713, (Color '#5fd38d'))
     aviso  = @('!', (Color '#ffd166'));       erro  = @([string][char]0x00D7, (Color '#ff6b6b'))
 }
-$titles = [ordered]@{ python = 'Python'; app = 'Arquivos do estúdio'; libs = 'Bibliotecas e compilador'; claude = 'Claude Code (assistente de IA)'; check = 'Conferência' }
+$titles = [ordered]@{ package = 'Versão do estúdio'; python = 'Python'; app = 'Arquivos do estúdio'; libs = 'Bibliotecas e compilador'; claude = 'Claude Code (assistente de IA)'; check = 'Conferência' }
 
 $form = New-Object Windows.Forms.Form -Property @{
     Text = 'Instalar o ToneFX VFX Studio'; ClientSize = '620,520'; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedSingle'
@@ -38,7 +39,7 @@ $rows = @{}; $y = 100
 foreach ($id in $titles.Keys) {
     $rows[$id] = @{ Sign = (Add-Label $look.espera[0] 24 $y 26 24 $dim 12); Title = (Add-Label $titles[$id] 52 $y 230 24 $text); Note = (Add-Label '' 286 $y 310 24 $dim 9) }
     $rows[$id].Sign.Font = New-Object Drawing.Font 'Segoe UI Symbol', 11
-    $y += 32
+    $y += 27
 }
 $bar = New-Object Windows.Forms.ProgressBar -Property @{ Location = '24,268'; Size = '572,14' }
 $form.Controls.Add($bar)
@@ -106,7 +107,7 @@ $go.Add_Click({
     foreach ($b in $boxes.Values) { $b.Enabled = $false }
     $status.ForeColor = $dim; $status.Text = 'Instalando. Pode levar alguns minutos, conforme a internet.'
     [IO.File]::WriteAllText($logFile, "$(Get-Date -Format s) Windows $([Environment]::OSVersion.Version) PowerShell $($PSVersionTable.PSVersion)`r`n")
-    $run.State = New-State $source $Target $boxes.Claude.Checked $boxes.Desktop.Checked
+    $run.State = New-State $source $Target $boxes.Claude.Checked $boxes.Desktop.Checked $Releases
     $run.Shell = [PowerShell]::Create()
     [void]$run.Shell.AddScript('param($S, $file) . $file; Start-Install').AddArgument($run.State).AddArgument("$PSScriptRoot\etapas.ps1")
     [void]$run.Shell.BeginInvoke()

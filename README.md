@@ -37,7 +37,9 @@ Clone into a short path, such as `C:\Users\you\tonefx-vfx-studio`: in a very dee
 libraries (`DLL load failed ... filename or extension is too long`). Git is also what installs and updates the SDK. The AI
 assistant finds Claude Code installed either way, `claude.exe` or the `claude.cmd` of npm.
 
-There are also two packages for Windows x64 that need none of this, made on Linux from committed code:
+There are also packages for Windows x64 that need none of this. Each [release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases)
+has `tonefx-vfx-studio-instalar.zip`, which downloads the latest release, checks its SHA-256 and installs it. The other two are
+made on Linux from committed code:
 
 - `scripts/build_windows_installer.sh`: a small `.zip`. `INSTALAR.bat` opens a window that installs Python (if there is none),
   the libraries and Claude Code, for the current user only, and creates the shortcuts.
@@ -151,6 +153,19 @@ pip install -e ".[dev]" && pytest          # Windows: .venv\Scripts\python -m py
 
 The tests use a temporary folder for the studio and touch neither your workspace nor your account. On Windows, pytest may print
 `Windows fatal exception: access violation` from inside unicorn (the emulator): the library handles it and the tests go on.
+
+## Publishing a release
+
+Set the same version in `pyproject.toml` and `backend/tonefx_studio/__init__.py`, commit, then push the tag:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` runs the tests, builds the packages (`scripts/build_release.sh`), installs them on a clean Windows
+and only then publishes the release. Started by hand (Actions → Release → Run workflow), it does all of that and publishes nothing.
+A tag with a hyphen (`v0.2.0-rc1`) becomes a pre-release, which the installer does not pick. The SHA-256 protects against a damaged
+download, not against someone with access to the GitHub account.
 
 ## License
 

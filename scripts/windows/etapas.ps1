@@ -6,15 +6,18 @@ $PY_URL = "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-amd6
 $PY_SHA = '96159fcb523ae404b707186a75b4104ee23851e476a5e838e14584cf1e03f981'
 $PY_ACCEPTED = '3.13', '3.12', '3.14', '3.11', '3.10'      # as que têm todas as bibliotecas prontas, na ordem de preferência
 
+# onde estão as versões publicadas. latest.txt diz qual é a atual: etiqueta, arquivo e SHA-256 (scripts/build_release.sh)
+$RELEASES_URL = 'https://github.com/tonefx-hub/tonefx-vfx-studio/releases'
+
 # $S: Log (fila), Steps (id -> espera|agora|ok|aviso|erro), Note (id -> texto), Percent (-1: sem medida), Cancel, CanCancel
-function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Desktop) {
+function New-State([string]$Source, [string]$Target, [bool]$Claude, [bool]$Desktop, [string]$Releases = $RELEASES_URL) {
     $s = [hashtable]::Synchronized(@{
-        Source = $Source; Target = $Target; Claude = $Claude; Desktop = $Desktop
+        Source = $Source; Target = $Target; Claude = $Claude; Desktop = $Desktop; Releases = $Releases
         Log = (New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]')
         Percent = -1; Cancel = $false; CanCancel = $true; Finished = $false; Result = ''; Error = ''
         Steps = [hashtable]::Synchronized(@{}); Note = [hashtable]::Synchronized(@{})
     })
-    foreach ($id in 'python', 'app', 'libs', 'claude', 'check') { $s.Steps[$id] = 'espera'; $s.Note[$id] = '' }
+    foreach ($id in 'package', 'python', 'app', 'libs', 'claude', 'check') { $s.Steps[$id] = 'espera'; $s.Note[$id] = '' }
     $s
 }
 
@@ -86,6 +89,27 @@ function Get-Download([string]$Url, [string]$File, [string]$Sha) {
     $sha256 = [Security.Cryptography.SHA256]::Create(); $read = [IO.File]::OpenRead($File)
     try { $found = ([BitConverter]::ToString($sha256.ComputeHash($read)) -replace '-', '').ToLower() } finally { $read.Dispose() }
     if ($found -ne $Sha) { Remove-Item -LiteralPath $File -Force; throw 'O arquivo baixado não confere com o oficial. Tente de novo.' }
+}
+
+# o estúdio vem junto (pacote completo) ou é baixado da versão publicada mais recente
+function Step-Package {
+    if (Test-Path -LiteralPath (Join-Path $S.Source 'app')) { Note 'incluída neste pacote'; return }
+    Note 'procurando'
+    $file = Join-Path $S.Temp 'latest.txt'
+    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri "$($S.Releases)/latest/download/latest.txt" -OutFile $file }
+    catch { Say "$($_.Exception.Message)"; throw 'Não foi possível encontrar a versão mais recente. Verifique a internet e tente de novo.' }
+    $latest = [IO.File]::ReadAllText($file).Trim()
+    if ($latest -cnotmatch '^(v[0-9][0-9A-Za-z.-]*) ([0-9A-Za-z][0-9A-Za-z._-]*\.zip) ([0-9a-f]{64})$') { throw 'A resposta do GitHub não é a esperada. Tente de novo mais tarde.' }
+    $tag = $Matches[1]; $name = $Matches[2]; $sha = $Matches[3]
+    $zip = Join-Path $S.Temp 'pacote.zip'; $folder = Join-Path $S.Temp 'pacote'
+    Get-Download "$($S.Releases)/download/$tag/$name" $zip $sha
+    Note 'extraindo'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $folder)
+    $root = @(Get-ChildItem -LiteralPath $folder -Directory)
+    if ($root.Count -ne 1 -or -not (Test-Path -LiteralPath (Join-Path $root[0].FullName 'app'))) { throw 'O pacote baixado não tem os arquivos do estúdio.' }
+    $S.Source = $root[0].FullName
+    Note $tag
 }
 
 # um Python de 64 bits que serve, entre os registrados no Windows e os do PATH. A versão da loja fica de fora: ela
@@ -242,7 +266,7 @@ function Start-Install {
     try {
         if (-not [Environment]::Is64BitOperatingSystem) { throw 'O estúdio precisa do Windows de 64 bits.' }
         [void](New-Item -ItemType Directory -Force -Path $S.Temp)
-        $steps = [ordered]@{ python = ${function:Step-Python}; app = ${function:Step-App}; libs = ${function:Step-Libs}; claude = ${function:Step-Claude}; check = ${function:Step-Check} }
+        $steps = [ordered]@{ package = ${function:Step-Package}; python = ${function:Step-Python}; app = ${function:Step-App}; libs = ${function:Step-Libs}; claude = ${function:Step-Claude}; check = ${function:Step-Check} }
         foreach ($id in $steps.Keys) {
             Stop-IfCancelled
             $S.Now = $id; $S.Percent = -1; $S.Steps[$id] = 'agora'

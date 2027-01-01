@@ -72,17 +72,27 @@ jobs:
           Get-Content "$env:TEMP\tonefx-instalacao.log" -Encoding UTF8 -ErrorAction SilentlyContinue
           if (-not $ended) { throw 'the installer did not finish' }
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-      - name: Open the studio
+      - name: Open the studio by its shortcut, without a console window
         shell: powershell
         run: |
-          $python = "$env:LOCALAPPDATA\Programs\ToneFX VFX Studio\venv\Scripts\python.exe"
-          $studio = Start-Process $python -ArgumentList '-m tonefx_studio --no-open --no-sdk-update' -PassThru -WindowStyle Hidden
+          Start-Process "$([Environment]::GetFolderPath('Programs'))\ToneFX VFX Studio.lnk"
           for ($i = 0; $i -lt 60; $i++) {
             try { $r = Invoke-RestMethod http://127.0.0.1:8160/api/health; break } catch { Start-Sleep 1 }
           }
+          Start-Sleep 8
+          $windows = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, ProcessName, MainWindowTitle
+          $windows | Format-Table -AutoSize | Out-String | Write-Host
+          Get-Content "$env:LOCALAPPDATA\tonefx-vfx-studio\studio.log" -Encoding UTF8 -ErrorAction SilentlyContinue
           if (-not $r.ok) { throw 'the studio did not answer' }
           if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8160/).Content -notmatch '<div id="root"') { throw 'no interface' }
-          Stop-Process -Id $studio.Id
+          $studio = @(Get-Process python, pythonw | Where-Object { $_.Path -like "$env:LOCALAPPDATA\Programs\ToneFX VFX Studio\*" })
+          if (-not $studio) { throw 'the studio is not running from where it was installed' }
+          if ($windows | Where-Object { $_.ProcessName -match '^(python|pythonw|cmd|conhost|OpenConsole|WindowsTerminal)$' -and $_.MainWindowTitle -match 'ToneFX|python' }) { throw 'a console window is open' }
+          $browser = @($windows | Where-Object { $_.MainWindowTitle -match 'ToneFX VFX Studio' })
+          if (-not $browser) { throw 'the window of the studio did not open' }
+          foreach ($b in $browser) { [void](Get-Process -Id $b.Id).CloseMainWindow() }
+          for ($i = 0; $i -lt 30 -and (Get-Process -Id $studio.Id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          if (Get-Process -Id $studio.Id -ErrorAction SilentlyContinue) { throw 'closing the window did not stop the studio' }
 
   publish:
     needs: [test, package, install]

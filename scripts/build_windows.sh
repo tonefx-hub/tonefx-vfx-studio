@@ -49,8 +49,8 @@ chmod +x "$APP/python/Scripts/vfx-sdk"
 cat >"$APP/INICIAR.bat" <<'BAT'
 @echo off
 cd /d "%~dp0"
-rem a janela preta fica minimizada; fechar a janela do estudio encerra as duas
-start "ToneFX VFX Studio" /min cmd /c "python\python.exe -m tonefx_studio --window --no-sdk-update %* || pause"
+rem o estudio abre sem janela preta; fechar a janela dele encerra tudo
+start "" "python\pythonw.exe" -m tonefx_studio.launcher %*
 BAT
 cat >"$APP/TESTAR.bat" <<'BAT'
 @echo off

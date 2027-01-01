@@ -210,7 +210,7 @@ function Step-Claude {
 function Step-Check {
     $python = Join-Path $S.Target 'venv\Scripts\python.exe'
     Note 'abrindo os módulos do estúdio'
-    if ((Invoke-Program $python '-c "import tonefx_studio.__main__, tonefx_studio.app, tonefx_studio.window, fastapi, uvicorn, mcp, numpy, tonefx_vfx"') -ne 0) { throw 'O estúdio foi instalado, mas não abre. Veja os detalhes.' }
+    if ((Invoke-Program $python '-c "import tonefx_studio.__main__, tonefx_studio.app, tonefx_studio.window, tonefx_studio.launcher, fastapi, uvicorn, mcp, numpy, tonefx_vfx"') -ne 0) { throw 'O estúdio foi instalado, mas não abre. Veja os detalhes.' }
     Note 'compilando um efeito de teste'
     $work = Join-Path $S.Temp 'efeito'; [void](New-Item -ItemType Directory -Force -Path $work)
     foreach ($c in 'init .', 'new teste --template gain', 'build teste') {
@@ -227,10 +227,10 @@ function New-Shortcuts {
     $wsh = New-Object -ComObject WScript.Shell
     foreach ($place in $places) {
         $link = $wsh.CreateShortcut((Join-Path $place 'ToneFX VFX Studio.lnk'))
-        $link.TargetPath = Join-Path $S.Target 'INICIAR.bat'
+        $link.TargetPath = Join-Path $S.Target 'venv\Scripts\pythonw.exe'      # direto: um .bat piscaria uma janela preta
+        $link.Arguments = '-m tonefx_studio.launcher'
         $link.WorkingDirectory = $S.Target
         $link.IconLocation = (Join-Path $S.Target 'tonefx.ico') + ',0'
-        $link.WindowStyle = 7                      # a janela preta fica minimizada
         $link.Save()
     }
 }

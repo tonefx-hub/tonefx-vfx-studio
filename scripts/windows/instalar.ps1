@@ -99,7 +99,7 @@ $timer.Add_Tick({
 
 $go.Add_Click({
     if ($run.State -and $run.State.Result -eq 'ok') {
-        Start-Process -FilePath (Join-Path $run.State.Target 'INICIAR.bat') -WorkingDirectory $run.State.Target -WindowStyle Minimized
+        Start-Process -FilePath (Join-Path $run.State.Target 'venv\Scripts\pythonw.exe') -ArgumentList '-m tonefx_studio.launcher' -WorkingDirectory $run.State.Target
         $form.Close(); return
     }
     $go.Enabled = $false; $close.Text = 'Cancelar'; $log.Clear()

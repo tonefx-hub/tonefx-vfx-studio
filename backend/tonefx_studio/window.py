@@ -2,6 +2,7 @@
 or address bar, with a profile kept only for the studio. Closing the window stops the studio."""
 import html
 import json
+import os
 import platform
 import socket
 import sys
@@ -10,6 +11,7 @@ import time
 import urllib.request
 import webbrowser
 
+from . import launcher
 from .config import HOME
 
 TITLE = "ToneFX VFX Studio"
@@ -93,6 +95,9 @@ def run(host: str, port: int, url: str) -> int:
         if not show(url + "/"):
             print("Abrindo no navegador. Ctrl+C encerra o estúdio.", flush=True)
             webbrowser.open(url)
+            if thread and os.environ.get(launcher.HIDDEN):            # no console to end it from
+                launcher.message("O estúdio está aberto no navegador.\n\nClique em OK quando quiser encerrar o estúdio.")
+                return 0
             while thread and thread.is_alive():
                 thread.join(0.5)
     except KeyboardInterrupt:

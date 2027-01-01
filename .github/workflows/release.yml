@@ -72,8 +72,6 @@ jobs:
           Get-Content "$env:TEMP\tonefx-install.log" -Encoding UTF8 -ErrorAction SilentlyContinue
           if (-not $ended) { throw 'the installer did not finish' }
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          $entry = (Get-Content "$env:USERPROFILE\.claude.json" -Raw | ConvertFrom-Json).mcpServers.'tonefx-studio'
-          if ($entry.url -ne 'http://127.0.0.1:8160/mcp/' -or $entry.headers.'x-tonefx-studio' -ne '1') { throw 'Claude Code was not connected to the studio' }
       - name: Open the studio by its shortcut, without a console window
         shell: powershell
         run: |

@@ -47,9 +47,9 @@ $log = New-Object Windows.Forms.TextBox -Property @{ Location = '24,294'; Size =
 $form.Controls.Add($log)
 $boxes = @{}
 $x = 24
-foreach ($b in @(@('Claude', 'Install Claude Code', 172), @('Mcp', 'Connect Claude Code (MCP)', 218), @('Desktop', 'Desktop shortcut', 150))) {
+foreach ($b in @(@('Claude', 'Install Claude Code', 220), @('Desktop', 'Desktop shortcut', 240))) {
     $boxes[$b[0]] = New-Object Windows.Forms.CheckBox -Property @{ Text = $b[1]; Checked = $true; Location = "$x,432"; Size = "$($b[2]),26"; ForeColor = $text }
-    $form.Controls.Add($boxes[$b[0]]); $x += $b[2] + 14
+    $form.Controls.Add($boxes[$b[0]]); $x += $b[2] + 20
 }
 $copy = Add-Button 'Copy details' 24 140 $false
 $close = Add-Button 'Close' 346 110 $false
@@ -106,7 +106,7 @@ $go.Add_Click({
     foreach ($b in $boxes.Values) { $b.Enabled = $false }
     $status.ForeColor = $dim; $status.Text = 'Installing. It may take a few minutes, depending on your connection.'
     [IO.File]::WriteAllText($logFile, "$(Get-Date -Format s) Windows $([Environment]::OSVersion.Version) PowerShell $($PSVersionTable.PSVersion)`r`n")
-    $run.State = New-State $source $Target $boxes.Claude.Checked $boxes.Mcp.Checked $boxes.Desktop.Checked
+    $run.State = New-State $source $Target $boxes.Claude.Checked $boxes.Desktop.Checked
     $run.Shell = [PowerShell]::Create()
     [void]$run.Shell.AddScript('param($S, $file) . $file; Start-Install').AddArgument($run.State).AddArgument("$PSScriptRoot\steps.ps1")
     [void]$run.Shell.BeginInvoke()

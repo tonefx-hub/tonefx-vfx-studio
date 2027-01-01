@@ -57,6 +57,7 @@ def show(url: str) -> bool:
         window.set_port(port)
         if not window.show_browser(page(url), webui.Browser.ChromiumBased):
             return False
+        launcher.ready()
     except Exception as error:                      # no library for this system, no browser: the caller has another way
         print("janela própria indisponível: %s" % error, file=sys.stderr)
         return False
@@ -95,6 +96,7 @@ def run(host: str, port: int, url: str) -> int:
         if not show(url + "/"):
             print("Abrindo no navegador. Ctrl+C encerra o estúdio.", flush=True)
             webbrowser.open(url)
+            launcher.ready()
             if thread and os.environ.get(launcher.HIDDEN):            # no console to end it from
                 launcher.message("O estúdio está aberto no navegador.\n\nClique em OK quando quiser encerrar o estúdio.")
                 return 0

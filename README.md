@@ -1,5 +1,10 @@
 # ToneFX VFX Studio
 
+![ToneFX HUB | VFX Studio: the next revolution in guitar tone, an open plugin platform for multi-effects](backend/tonefx_studio/splash.png)
+
+**[⬇ Download for Windows](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest/download/tonefx-vfx-studio-launcher.zip)**
+(64-bit, 13 MB) · [All releases](https://github.com/tonefx-hub/tonefx-vfx-studio/releases) · [Linux](#from-source)
+
 A local studio to create, build, hear and publish guitar effects (VFX format) for multi-effects pedals. It runs on your own
 computer, on Linux or Windows. Underneath is the
 [ToneFX VFX Effects SDK](https://github.com/tonefx-hub/tonefx-vfx-effects-sdk): the studio only shows and drives what the SDK
@@ -9,7 +14,18 @@ does, through `vfx-sdk <command> --json`.
 
 The interface is in Portuguese; the button names below are quoted as they appear on screen.
 
-## Install and run
+## Install on Windows
+
+1. Download [`tonefx-vfx-studio-launcher.zip`](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest/download/tonefx-vfx-studio-launcher.zip)
+   and extract all of it.
+2. Open `INSTALAR.bat`. A window installs Python (if there is none), the libraries and Claude Code, for the current user only. It
+   needs the internet and about 1.5 GB.
+3. Open **ToneFX VFX Studio** from the Start menu or the desktop.
+
+To use it without installing, get `tonefx-vfx-studio-<version>-windows-x64-portatil.zip` (168 MB) from the
+[latest release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest), extract all of it and open `INICIAR.bat`.
+
+## From source
 
 On Linux:
 
@@ -36,14 +52,6 @@ cd frontend; npm install; npm run build; cd ..
 Clone into a short path, such as `C:\Users\you\tonefx-vfx-studio`: in a very deep folder Windows cannot load some of the
 libraries (`DLL load failed ... filename or extension is too long`). Git is also what installs and updates the SDK. The AI
 assistant finds Claude Code installed either way, `claude.exe` or the `claude.cmd` of npm.
-
-There are also two packages for Windows x64 that need none of this, in each
-[release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest):
-
-- [`tonefx-vfx-studio-launcher.zip`](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest/download/tonefx-vfx-studio-launcher.zip):
-  the recommended one, 13 MB. `INSTALAR.bat` opens a window that installs Python (if there is none), the libraries and Claude Code,
-  for the current user only, and creates the shortcuts.
-- `tonefx-vfx-studio-<version>-windows-x64-portatil.zip`: large, with Python and the libraries inside. `INICIAR.bat` opens the studio.
 
 If port 8160 is taken, use `tonefx-studio --port 8161`.
 

@@ -1,4 +1,4 @@
-// "Teste": pick (or record / upload) a DRY clip, set the knobs, hear DRY vs effect.
+// "Preview": pick (or record / upload) a DRY clip, set the knobs, hear DRY vs effect.
 // The render always uses the code on screen: the server rebuilds first when it changed.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Manifest, type Recording, type RenderResult, type Report, type Sdk, type TestSettings } from '../api'

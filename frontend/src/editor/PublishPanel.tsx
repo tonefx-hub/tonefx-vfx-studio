@@ -57,7 +57,7 @@ export function PublishPanel({ pid, manifest, report, dirty, save, testSettings,
     : community && session.canPublish === false ? 'Sua conta ainda não tem permissão para publicar na Community.'
     : community && session.emailConfirmed === false ? 'Confirme seu e-mail na conta do marketplace para publicar na Community.'
     : !community && session.canPublish === false && session.canVerified === false ? 'Sua conta ainda não tem permissão para enviar ao Verified.'
-    : !report?.ok ? 'Compile o efeito antes de publicar (botão Build).'
+    : !report?.ok ? 'Compile o efeito antes de publicar (botão Build / Preview).'
     : dirty ? 'Salve as alterações antes de publicar.'
     : description.trim().length < 10 ? 'Escreva a descrição do efeito (mínimo de 10 caracteres).'
     : invalidDetails
@@ -173,7 +173,7 @@ export function PublishPanel({ pid, manifest, report, dirty, save, testSettings,
             className="form-checkbox rounded bg-surface-container border-outline text-primary focus:ring-0" />
           <span className="font-semibold">Usar os valores atuais dos knobs como padrão</span>
         </label>
-        <p className="text-[11px] text-on-surface-container-low">Os valores da aba Teste serão usados como padrão do efeito ao enviar.</p>
+        <p className="text-[11px] text-on-surface-container-low">Os valores da aba Preview serão usados como padrão do efeito ao enviar.</p>
         <label className="flex items-center gap-2 text-xs text-white cursor-pointer">
           <input type="checkbox" checked={tested} onChange={e => edit({ tested_on_device: e.target.checked })}
             className="form-checkbox rounded bg-surface-container border-outline text-primary focus:ring-0" />

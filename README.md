@@ -78,8 +78,8 @@ Effects are kept in `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux
 - **Sync with the marketplace (`Sincronizar`):** when the library opens, or with the button, brings in the effects you published,
   with their source. A newer version replaces the local code only if you have not edited it. Effects you deleted here come back
   only with the button.
-- **Build** (Ctrl+B) and **check**, through the SDK.
-- **Test:** the SDK renders the effect, with its knobs, over a guitar clip: the SDK's examples, a recording or your own 48 kHz WAV.
+- **Build / Preview** (Ctrl+B) and **check**, through the SDK.
+- **Preview:** the SDK renders the effect, with its knobs, over a guitar clip: the SDK's examples, a recording or your own 48 kHz WAV.
 - **Testar no Pedal** (editor): builds the effect and writes it to a slot of the pedal connected by USB (GP-150/180, Pocket Master,
   GP-50, with VFX firmware). You choose the slot, and nothing installed is replaced without your yes.
 - **Knobs:** edited in the `Parâmetros` tab; they live in the `params[]` block of the C code, which the SDK reads.
@@ -94,7 +94,7 @@ network.
 
 Compare the dry clip with the effect, move the knobs, and see the waveform, the spectrum and the spectrogram.
 
-![Test tab: dry clip, knobs, waveform, spectrum and spectrogram, with the knob editor on the right](docs/images/test-and-knobs.png)
+![Preview tab: dry clip, knobs, waveform, spectrum and spectrogram, with the knob editor on the right](docs/images/test-and-knobs.png)
 
 ### Create with AI
 

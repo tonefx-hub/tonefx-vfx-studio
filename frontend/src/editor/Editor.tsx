@@ -191,7 +191,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
     finally { setBuilding(false) }
   }, [id, save, building, aiActive])
 
-  // Build: compile, then open Teste and process its selected clip.
+  // Build: compile, then open Preview and process its selected clip.
   const build = useCallback(async () => {
     if (!(await compile())) return
     setMode('test')
@@ -267,7 +267,7 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
           <div className="min-h-11 py-1 bg-surface-container-low border-b border-outline px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-label-sm font-code text-on-surface-container-low select-none shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div role="tablist" aria-label="Modo" className="flex bg-surface-container p-0.5 rounded border border-outline">
-                {([['code', 'code', 'effect.c'], ['test', 'graphic_eq', 'Teste']] as [Mode, string, string][]).map(([m, icon, label]) => (
+                {([['code', 'code', 'effect.c'], ['test', 'graphic_eq', 'Preview']] as [Mode, string, string][]).map(([m, icon, label]) => (
                   <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
                     title={m === 'code' ? 'Código C do efeito' : 'Ouvir o efeito sobre um trecho de guitarra'}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors duration-100 ${mode === m ? 'bg-surface-container-high text-white font-medium' : 'text-on-surface-container-low hover:text-white'}`}>

@@ -425,7 +425,7 @@ async def publish(pid: str, body: PublishReq):
         changed = any(p["default"] != body.knobs.get(p["name"], p["default"]) for p in manifest["params"])
         if changed:
             if not body.recording:
-                _fail(422, "Escolha um trecho na aba Teste para usar os knobs atuais como padrão.")
+                _fail(422, "Escolha um trecho na aba Preview para usar os knobs atuais como padrão.")
             try:
                 clips.get(body.recording, with_wave=False)
                 manifest["params"] = [{**p, "default": body.knobs.get(p["name"], p["default"])} for p in manifest["params"]]

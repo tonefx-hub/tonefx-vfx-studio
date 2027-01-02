@@ -170,15 +170,9 @@ The tests use a temporary folder for the studio and touch neither your workspace
 
 ## Publishing a release
 
-Set the same version in `pyproject.toml` and `backend/tonefx_studio/__init__.py`, commit, then push the tag:
-
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-`.github/workflows/release.yml` runs the tests, builds the packages (`scripts/build_release.sh`), installs them on a clean Windows
-and only then publishes the release. Started by hand (Actions → Release → Run workflow), it does all of that and publishes nothing.
-A tag with a hyphen (`v0.2.0-rc1`) becomes a pre-release.
+Follow [RELEASING.md](RELEASING.md), written for a person or an AI agent. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Pushing a version tag runs `.github/workflows/release.yml`, which tests, builds the packages (`scripts/build_release.sh`), installs them on a
+clean Windows and only then publishes.
 
 ## License
 

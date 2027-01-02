@@ -8,6 +8,16 @@ from pathlib import Path
 
 from .config import WORKSPACE
 
+# what every AI that writes an effect is told: the built-in assistant (ai.py) and the agents connected through MCP (mcp.py)
+RATE_RULE = """Sample rate: the same source must work at 44100 Hz and 48000 Hz, because the pedals differ. Keep the rate init() receives in the
+state (s->rate = env->rate) and always compute with VFX_RATE(s->rate): in a pedal's build it is a constant, so the compiler solves
+what depends only on it. Everything that depends on time or frequency (filter coefficients, envelopes, LFO increments, delay
+lengths, smoothing) must follow it, so the effect sounds the same at both rates. Never write 44100 or 48000 as the running rate,
+and do not use VFX_RATE_HZ itself. Size buffers for VFX_MAX_RATE, and leave .rates at 0 (any rate).
+The pedals have little processing power. What depends only on the rate: compute it in process(), before the sample loop, as a local
+const. What also depends on a knob: keep it in the state and compute it again only when the knob changes. In the sample loop: no
+division, vfx_exp2f, vfx_sin01 or vfx_log2f that can be done outside it."""
+
 
 class SdkFailed(Exception):
     """the SDK refused or could not do it: the message is for the person"""

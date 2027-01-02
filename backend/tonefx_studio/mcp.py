@@ -10,6 +10,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
 from . import live
+from .sdk import RATE_RULE
 
 server = FastMCP(
     "tonefx-studio", stateless_http=True, json_response=True, streamable_http_path="/",
@@ -32,6 +33,8 @@ The editor follows you: each save, edit and build shows up there by itself. Do n
 small steps, so they can follow.
 
 Creating an effect: list_pedals, get_sdk and list_templates; choose a pedal and one of its blocks; create_effect; then edit as above.
+
+""" + RATE_RULE + """
 
 Descriptions should be in Portuguese. The person publishes through the Studio interface.""",
     transport_security=TransportSecuritySettings(
@@ -80,7 +83,8 @@ def list_pedals() -> list[dict]:
 
 @tool(readonly=True)
 def get_sdk() -> dict:
-    """C SDK headers, symbols and parameter limits. Read before writing effect source."""
+    """C SDK headers, symbols and parameter limits. Read before writing effect source.
+    The effect must work at 44100 and 48000 Hz: compute with VFX_RATE(s->rate), never a fixed rate."""
     return api().sdk_info()
 
 

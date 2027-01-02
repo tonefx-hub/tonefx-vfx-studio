@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import config, params, projects, references, workspace
 from .config import AI_CONFIG, WORKSPACE
+from .sdk import RATE_RULE
 
 MODEL = os.environ.get("TONEFX_STUDIO_MODEL", "")          # empty: the default of the account
 
@@ -162,7 +163,8 @@ class Assistant:
         return ("Write or change the effect `%s` (its C source is %s, its knobs are the params block in that file).\n"
                 "Build it with: vfx-sdk build %s --json  (read the errors in the JSON and fix them until ok is true).\n"
                 "To list, find or read files use Glob, Grep and Read: in the terminal only vfx-sdk is allowed, in a command of its own.\n"
-                "Request from the person: %s") % (run.pid, f, run.pid, run.prompt or "make the effect described in the file header") + self._references(run.pid)
+                "%s\n"
+                "Request from the person: %s") % (run.pid, f, run.pid, RATE_RULE, run.prompt or "make the effect described in the file header") + self._references(run.pid)
 
     def _references(self, pid: str) -> str:
         docs, audio = references.of(pid)

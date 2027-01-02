@@ -39,3 +39,11 @@ def test_only_the_studio_server_is_loaded(monkeypatch, tmp_path):
     with open(path, encoding="utf-8") as f:
         servers = json.load(f)["mcpServers"]
     assert list(servers) == ["tonefx-studio"] and servers["tonefx-studio"]["url"] == "http://127.0.0.1:8199/mcp/"
+
+
+def test_both_ais_are_told_to_follow_the_sample_rate(monkeypatch):
+    monkeypatch.setattr(ai.references, "of", lambda pid: ([], []))
+    task = ai.ASSISTANT._task(SimpleNamespace(pid="fx", prompt="a 100% wet delay"))
+    for text in (task, mcp.server.instructions):
+        assert all(word in text for word in ("env->rate", "VFX_RATE(s->rate)", "44100", "48000", "VFX_MAX_RATE"))
+    assert "a 100% wet delay" in task

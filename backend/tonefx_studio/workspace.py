@@ -9,11 +9,19 @@ from urllib.parse import urlsplit
 log = logging.getLogger(__name__)
 
 
+def server_url(host: str, port: int) -> str:
+    address = "[::1]" if host in ("::", "::1") else "127.0.0.1"
+    return f"http://{address}:{port}/mcp/"
+
+
+def server_entry(url: str) -> dict:
+    return {"type": "http", "url": url, "headers": {"x-tonefx-studio": "1"}}
+
+
 def initialize(workspace: Path, host: str, port: int):
     workspace.mkdir(parents=True, exist_ok=True)
     path = workspace / ".mcp.json"
-    address = "[::1]" if host in ("::", "::1") else "127.0.0.1"
-    url = f"http://{address}:{port}/mcp/"
+    url = server_url(host, port)
     try:
         config = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if not isinstance(config, dict) or not isinstance(config.get("mcpServers", {}), dict):
@@ -40,7 +48,7 @@ def initialize(workspace: Path, host: str, port: int):
             return
         existing["url"] = url
     else:
-        servers["tonefx-studio"] = {"type": "http", "url": url, "headers": {"x-tonefx-studio": "1"}}
+        servers["tonefx-studio"] = server_entry(url)
 
     # An interrupted write must not leave a partially written configuration.
     temporary = None

@@ -10,7 +10,7 @@ COMMIT=$(git -C "$ROOT" rev-parse --short "$REF^{commit}")
 OUT=$(realpath -m "${2:-$ROOT/dist/tonefx-vfx-studio-launcher-$COMMIT.zip}")
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 PKG=$TMP/pkg/tonefx-vfx-studio-launcher
-APP=$PKG/app SETUP=$PKG/instalador
+APP=$PKG/app SETUP=$PKG/setup
 mkdir -p "$APP" "$SETUP" "$(dirname "$OUT")"
 git -C "$ROOT" archive "$COMMIT" | tar -x -C "$APP"
 
@@ -36,8 +36,8 @@ echo "$SDK @ file://$(echo "$SETUP"/tonefx_vfx_sdk-*.whl)" >>"$TMP/deps.in"
 uv pip compile -q --universal --python-version 3.10 --only-binary :all: --generate-hashes --no-annotate --no-header \
   --no-emit-package tonefx-vfx-sdk "$TMP/deps.in" -o "$SETUP/requirements.txt"
 
-cp "$APP"/scripts/windows/{instalar.ps1,etapas.ps1,INICIAR.bat} "$SETUP"
-cp "$APP/scripts/windows/INSTALAR.bat" "$PKG"
+cp "$APP"/scripts/windows/{install.ps1,steps.ps1,OPEN.bat} "$SETUP"
+cp "$APP/scripts/windows/START.bat" "$PKG"
 sed -i 's/$/\r/' "$PKG"/*.bat "$SETUP"/*.bat
 sed -i '1s/^/\xEF\xBB\xBF/; s/$/\r/' "$SETUP"/*.ps1                # without the BOM, PowerShell 5.1 misreads the accents
 convert "$APP/frontend/public/icon-512.png" -define icon:auto-resize=256,48,32,16 "$SETUP/tonefx.ico"

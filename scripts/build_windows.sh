@@ -46,13 +46,13 @@ printf '#!/bin/sh\nexec "$(dirname "$0")/../python.exe" -m tonefx_vfx "$@"\n' >"
 chmod +x "$APP/python/Scripts/vfx-sdk"
 
 # the SDK inside is the one tested with this package: updating it would need Git on the target
-cat >"$APP/INICIAR.bat" <<'BAT'
+cat >"$APP/START.bat" <<'BAT'
 @echo off
 cd /d "%~dp0"
-rem o estudio abre sem janela preta; fechar a janela dele encerra tudo
+rem the studio opens without a console window; closing its window ends everything
 start "" "python\pythonw.exe" -m tonefx_studio.launcher %*
 BAT
-cat >"$APP/TESTAR.bat" <<'BAT'
+cat >"$APP/TEST.bat" <<'BAT'
 @echo off
 cd /d "%~dp0"
 python\python.exe -m pytest -p no:cacheprovider %*

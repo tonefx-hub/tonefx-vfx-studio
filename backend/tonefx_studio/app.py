@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import __version__, ai_login, clips, desktop_bundle, login, mcp, params, pedals, project_zip, projects, publication, references, sdk
+from . import __version__, ai_login, clips, desktop_bundle, device, live, login, mcp, params, pedals, project_zip, projects, publication, references, sdk
 from .ai import ASSISTANT
 from .config import FRONTEND, HOST, PORT, WORKSPACE
 from .extras import LOADED, load_extras
@@ -154,6 +154,15 @@ def pedal_list():
     return list(pedals.targets().values())
 
 
+@app.get("/api/pedals/{target}/slots")
+async def pedal_slots(target: str):
+    """what the slots of the connected pedal hold (reads only)"""
+    try:
+        return await device.slots(target)
+    except (device.DeviceError, sdk.SdkFailed) as e:
+        _fail(422, str(e))
+
+
 # ---- library
 
 class NewProject(BaseModel):
@@ -204,6 +213,14 @@ class PublicationAction(BaseModel):
 
 class WithdrawPublication(PublicationAction):
     submission: str = Field(min_length=1, max_length=200)
+
+
+class InstallReq(BaseModel):
+    target: str
+    slot: int = Field(ge=1, le=999)
+    replace: list[int] = []        # the occupied slots the person agreed to replace
+    restart: bool = False
+    yes: bool = False
 
 
 class RenderReq(BaseModel):
@@ -272,6 +289,14 @@ def get_project(pid: str):
     return p
 
 
+@app.get("/api/projects/{pid}/live")
+async def project_live(pid: str, request: Request):
+    """kept open by the editor: an event each time the effect changes on disk or an MCP agent works on it (live.py)"""
+    _folder(pid)
+    return StreamingResponse(live.stream(pid, request.is_disconnected), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache"})
+
+
 @app.put("/api/projects/{pid}")
 def save_project(pid: str, body: SaveProject):
     _folder(pid)
@@ -312,6 +337,20 @@ async def validate(pid: str):
 @app.post("/api/projects/{pid}/build")
 async def build(pid: str):
     return await _sdk_report(pid, ["build", pid], "build")
+
+
+@app.post("/api/projects/{pid}/install")
+async def install_on_pedal(pid: str, body: InstallReq):
+    """write the last build to a slot of the connected pedal"""
+    _folder(pid)
+    if not body.yes:
+        _fail(409, "Confirme a gravação no pedal.")
+    try:
+        return await device.install(pid, body.target, body.slot, replace=body.replace, restart=body.restart)
+    except device.Occupied as e:
+        _fail(409, str(e), [{"field": "slot", "message": str(n)} for n in e.slots])
+    except (device.DeviceError, sdk.SdkFailed) as e:
+        _fail(422, str(e))
 
 
 @app.get("/api/projects/{pid}/publication")
@@ -386,7 +425,7 @@ async def publish(pid: str, body: PublishReq):
         changed = any(p["default"] != body.knobs.get(p["name"], p["default"]) for p in manifest["params"])
         if changed:
             if not body.recording:
-                _fail(422, "Escolha um trecho na aba Teste para usar os knobs atuais como padrão.")
+                _fail(422, "Escolha um trecho na aba Preview para usar os knobs atuais como padrão.")
             try:
                 clips.get(body.recording, with_wave=False)
                 manifest["params"] = [{**p, "default": body.knobs.get(p["name"], p["default"])} for p in manifest["params"]]

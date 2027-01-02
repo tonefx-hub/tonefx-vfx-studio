@@ -73,7 +73,7 @@ export function AiPanel({ p, s, active, cancelling, available, onAsk, onCancel, 
             </p>
             {fin.note && <p className="warn small">{fin.note}</p>}
             <div className="row">
-              <button className="btn" onClick={() => goTab('test')}>Ouvir na aba Teste</button>
+              <button className="btn" onClick={() => goTab('test')}>Ouvir na aba Preview</button>
             </div>
           </div>)}
         {!active && (s.status === 'failed' || s.status === 'cancelled') && (

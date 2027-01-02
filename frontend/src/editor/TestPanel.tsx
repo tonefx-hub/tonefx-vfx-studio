@@ -1,4 +1,4 @@
-// "Teste": pick (or record / upload) a DRY clip, set the knobs, hear DRY vs effect.
+// "Preview": pick (or record / upload) a DRY clip, set the knobs, hear DRY vs effect.
 // The render always uses the code on screen: the server rebuilds first when it changed.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Manifest, type Recording, type RenderResult, type Report, type Sdk, type TestSettings } from '../api'
@@ -79,12 +79,15 @@ export function TestPanel({ pid, manifest, beforeRender, onSettings, processRequ
     setBusy(false)
   }, [rec, busy, beforeRender, pid, knobs, tail])
 
-  // Wait for the clip to load if needed; render() queues the request when audio is already processing.
+  // Wait for the clip to load if needed, and for the knobs to match a manifest that has just changed (the AI may have
+  // replaced them); render() queues the request when audio is already processing.
+  const knobsReady = Object.keys(knobs).length === manifest.params.length
+    && manifest.params.every(p => knobs[p.name] >= p.min && knobs[p.name] <= p.max)
   useEffect(() => {
-    if (!rec || processRequest === processedRequest.current) return
+    if (!rec || !knobsReady || processRequest === processedRequest.current) return
     processedRequest.current = processRequest
     void render()
-  }, [processRequest, rec, render])
+  }, [processRequest, rec, knobsReady, render])
 
   // re-render shortly after a knob moves; one render at a time, the latest settings win
   const first = useRef(true)

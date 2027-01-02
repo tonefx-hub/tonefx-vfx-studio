@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Account } from './Account'
 
-/** Alvo do efeito, conforme os metadados do SDK. */
-export function DeviceBadge({ text }: { text: string }) {
+/** Alvo do efeito, conforme os metadados do SDK. `details` só aparece em telas largas (sempre na dica). */
+export function DeviceBadge({ text, details }: { text: string; details?: string }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code">
+    <div title={details ? `${text} (${details})` : text} className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface-container-low border border-outline text-xs font-code whitespace-nowrap">
       <span className="material-symbols-outlined text-sm text-secondary">memory</span>
-      <span className="text-white font-semibold">{text}</span>
+      <span className="text-white font-semibold">{text}{details && <span className="hidden 2xl:inline"> ({details})</span>}</span>
     </div>
   )
 }
@@ -56,7 +56,7 @@ export function StudioNav({ active, extras }: { active: 'studio' | 'extras'; ext
     <nav className="flex items-center bg-surface-container-low p-1 rounded-lg border border-outline font-label text-xs">
       <a href="#/studio" className={active === 'studio' ? on : off}>
         <span className={`material-symbols-outlined text-sm ${active === 'studio' ? 'text-secondary' : ''}`}>dashboard</span>
-        <span>Estúdio de Efeitos</span>
+        <span>Biblioteca</span>
       </a>
       {extras && <a href="#/extras" className={active === 'extras' ? on : off}>
         <span className={`material-symbols-outlined text-sm ${active === 'extras' ? 'text-secondary' : ''}`}>extension</span>

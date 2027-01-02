@@ -18,12 +18,12 @@ The interface is in Portuguese; the button names below are quoted as they appear
 
 1. Download [`tonefx-vfx-studio-launcher.zip`](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest/download/tonefx-vfx-studio-launcher.zip)
    and extract all of it.
-2. Open `INSTALAR.bat`. A window installs Python (if there is none), the libraries and Claude Code, for the current user only. It
+2. Open `START.bat`. A window installs Python (if there is none), the libraries and Claude Code, for the current user only. It
    needs the internet and about 1.5 GB.
 3. Open **ToneFX VFX Studio** from the Start menu or the desktop.
 
 To use it without installing, get `tonefx-vfx-studio-<version>-windows-x64-portatil.zip` (168 MB) from the
-[latest release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest), extract all of it and open `INICIAR.bat`.
+[latest release](https://github.com/tonefx-hub/tonefx-vfx-studio/releases/latest), extract all of it and open `START.bat`.
 
 ## From source
 
@@ -78,8 +78,10 @@ Effects are kept in `~/.local/share/tonefx-vfx-studio/workspace/effects/` (Linux
 - **Sync with the marketplace (`Sincronizar`):** when the library opens, or with the button, brings in the effects you published,
   with their source. A newer version replaces the local code only if you have not edited it. Effects you deleted here come back
   only with the button.
-- **Build** (Ctrl+B) and **check**, through the SDK.
-- **Test:** the SDK renders the effect, with its knobs, over a guitar clip: the SDK's examples, a recording or your own 48 kHz WAV.
+- **Build / Preview** (Ctrl+B) and **check**, through the SDK.
+- **Preview:** the SDK renders the effect, with its knobs, over a guitar clip: the SDK's examples, a recording or your own 48 kHz WAV.
+- **Testar no Pedal** (editor): builds the effect and writes it to a slot of the pedal connected by USB (GP-150/180, Pocket Master,
+  GP-50, with VFX firmware). You choose the slot, and nothing installed is replaced without your yes.
 - **Knobs:** edited in the `Parâmetros` tab; they live in the `params[]` block of the C code, which the SDK reads.
 - **Publish:** choose **Community** (published at once) or **Verified** (reviewed), with the SDK's account (`vfx-sdk login`). The
   choice is saved in the draft, and a dry run lets you check everything before sending.
@@ -92,7 +94,7 @@ network.
 
 Compare the dry clip with the effect, move the knobs, and see the waveform, the spectrum and the spectrogram.
 
-![Test tab: dry clip, knobs, waveform, spectrum and spectrogram, with the knob editor on the right](docs/images/test-and-knobs.png)
+![Preview tab: dry clip, knobs, waveform, spectrum and spectrogram, with the knob editor on the right](docs/images/test-and-knobs.png)
 
 ### Create with AI
 
@@ -113,15 +115,16 @@ versions the studio has seen; Verified submissions are read back from the market
 
 ## Connect an agent through MCP
 
-On the home screen, use **Conectar agente de IA (MCP)**. The dialog shows the command for Claude Code and the settings for Codex,
+On the home screen, use **Conectar agente de IA (MCP)**, or the **MCP** button at the top of the editor. The dialog shows the command for Claude Code and the settings for Codex,
 Cursor and VS Code, with the port of the running instance.
 
-On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. Open that folder in
-a client that reads `.mcp.json` to load it. Other servers and existing settings are preserved; the local connection the studio
+On start, the studio writes `.mcp.json` in the workspace folder with the HTTP connection and the current port. For **Claude Code**, just
+run `claude` inside that folder, with the studio open, and approve the `tonefx-studio` server the first time: your own settings are not
+touched. Any other client that reads `.mcp.json` works the same way. Other servers and existing settings are preserved; the local connection the studio
 wrote follows port changes.
 
-For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app →
-Extensions (or Manage, next to Extensions) → Advanced settings → Install Extension, choose the downloaded `.mcpb` and confirm.
+For **Claude Desktop**, use **Baixar extensão** in the same window. Then, in Claude Desktop, open Settings → Desktop app,
+scroll to the end of the page and, under Extensions, click Manage. Then Advanced settings → Install Extension, choose the downloaded `.mcpb` and confirm.
 The plugin upload screen is a different one and refuses this file. The extension uses the Node.js bundled with Claude Desktop
 and already carries the address of this instance. If the port changes, update the address in the extension's settings or
 download the package again. The studio must stay open on the same computer.
@@ -132,6 +135,9 @@ To make the file without the interface: `python -m tonefx_studio.desktop_bundle 
 The agent runs on the same computer and connects to `/mcp/` over Streamable HTTP, with the header `x-tonefx-studio: 1`. It can look
 up the SDK and the pedals, create and edit effects, build and render tests. Publishing stays in the studio's interface. Keep the
 server running while you use the agent.
+
+With an effect open in the editor, just ask for the change: the agent finds the open effect by itself (`get_open_effect`), and what
+it edits, builds or tests shows up in the editor at once. If you were typing at that moment, the editor asks which version to keep.
 
 ## Extras (optional)
 
@@ -164,15 +170,9 @@ The tests use a temporary folder for the studio and touch neither your workspace
 
 ## Publishing a release
 
-Set the same version in `pyproject.toml` and `backend/tonefx_studio/__init__.py`, commit, then push the tag:
-
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-`.github/workflows/release.yml` runs the tests, builds the packages (`scripts/build_release.sh`), installs them on a clean Windows
-and only then publishes the release. Started by hand (Actions → Release → Run workflow), it does all of that and publishes nothing.
-A tag with a hyphen (`v0.2.0-rc1`) becomes a pre-release.
+Follow [RELEASING.md](RELEASING.md), written for a person or an AI agent. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Pushing a version tag runs `.github/workflows/release.yml`, which tests, builds the packages (`scripts/build_release.sh`), installs them on a
+clean Windows and only then publishes.
 
 ## License
 

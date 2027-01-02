@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Report } from '../api'
 import { revealLine } from '../components/CEditor'
 
-// as etapas que o SDK roda para um efeito: verificar (check), compilar (build) e, na aba Teste, ouvir (preview)
+// as etapas que o SDK roda para um efeito: verificar (check), compilar (build) e, na aba Preview, ouvir (preview)
 export const STAGES: [string, string][] = [['check', 'Verificar'], ['build', 'Compilar']]
 
 export const hasDetails = (r: Report | null) => {

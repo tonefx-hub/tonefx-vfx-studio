@@ -58,7 +58,7 @@ def main(argv=None):
         return run(a.host, a.port, url)
     if not a.no_open and not a.lan:
         webbrowser.open(url)
-    uvicorn.run("tonefx_studio.app:app", host=a.host, port=a.port, log_level="info")
+    uvicorn.run("tonefx_studio.app:app", host=a.host, port=a.port, log_level="info", timeout_graceful_shutdown=3)
     return 0
 
 

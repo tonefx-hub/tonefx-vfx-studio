@@ -47,7 +47,9 @@ export type Project = ProjectSummary & { manifest: Manifest; source: string; rep
 export type Template = { id: string; title: string; description: string; menu: string | null; params: string[]; ai?: boolean }
 /** a pedal the SDK builds for (backend/tonefx_studio/pedals.py), with its slots */
 export type PedalBlock = { key: string; menu: string; block: string; memory: Record<string, number>; code: number }
-export type Pedal = { id: string; title: string; models: string[]; cpu: string | null; rate: number | null; midi: string | null; max_knobs: number | null; max_bytes: number | null; blocks: PedalBlock[] }
+export type Pedal = { id: string; title: string; models: string[]; cpu: string | null; rate: number | null; midi: string | null; max_knobs: number | null; max_bytes: number | null; blocks: PedalBlock[]; install: boolean; restart: boolean }
+/** a slot of the connected pedal (backend/tonefx_studio/device.py) */
+export type PedalSlot = { slot: number; max_bytes: number | null; empty: boolean; block: string | null; id: string | null; name: string | null; part: number | null }
 export type SdkSymbol = { name: string; kind: 'function' | 'macro'; signature: string; params: string[]; doc: string }
 export type Sdk = {
   files: Record<string, string>; symbols: SdkSymbol[]
@@ -129,6 +131,9 @@ export const api = {
   projects: () => call<ProjectSummary[]>('/api/projects'),
   project: (id: string) => call<Project>(`/api/projects/${encodeURIComponent(id)}`),
   pedals: () => call<Pedal[]>('/api/pedals'),
+  pedalSlots: (target: string) => call<PedalSlot[]>(`/api/pedals/${encodeURIComponent(target)}/slots`),
+  install: (id: string, b: { target: string; slot: number; replace: number[]; restart: boolean; yes: true }) =>
+    call<{ ok: boolean; restarted: boolean; warning: string | null }>(`/api/projects/${encodeURIComponent(id)}/install`, json('POST', b)),
   create: (b: { title: string; template: string; prompt?: string; pedal?: string; block?: string; references?: string[] }) => call<Project>('/api/projects', json('POST', b)),
   importProject: (zip: Blob) => call<Project>('/api/projects/import', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zip }),
   save: (id: string, b: { title?: string; manifest?: Partial<Manifest>; source?: string }) =>

@@ -8,6 +8,9 @@ from importlib.resources import files
 BLOCK_ENUM = {"gate": "GATE", "pre": "PRE", "wah": "WAH", "drive": "DRIVE", "amp": "AMP",
               "eq": "EQ", "mod": "MOD", "delay": "DELAY", "reverb": "REVERB"}
 
+# the pedals `vfx-sdk install` writes to, and the ones of them without a restart command (tonefx_vfx/cli.py)
+INSTALL, NO_RESTART = ("gp150", "pocketmaster", "gp50"), ("pocketmaster", "gp50")
+
 
 @lru_cache(maxsize=1)
 def targets() -> dict:
@@ -39,6 +42,8 @@ def targets() -> dict:
             "max_knobs": (t.get("params") or {}).get("max"),
             "max_bytes": (t.get("container") or {}).get("max_bytes"),
             "blocks": blocks,
+            "install": t["id"] in INSTALL,
+            "restart": t["id"] in INSTALL and t["id"] not in NO_RESTART,
         }
     return out
 

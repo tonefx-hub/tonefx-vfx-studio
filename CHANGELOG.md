@@ -4,6 +4,8 @@ O que mudou para quem usa o ToneFX VFX Studio, do mais novo para o mais antigo. 
 
 ## [Não lançado]
 
+## [0.0.4] - 2027-01-02
+
 ### Novo
 
 - **Testar no Pedal**, no editor: compila o efeito e grava em um slot do pedal ligado por USB (GP-150/180, Pocket Master e GP-50,
@@ -32,6 +34,7 @@ O que mudou para quem usa o ToneFX VFX Studio, do mais novo para o mais antigo. 
 
 - Primeira versão publicada, com instalador e pacote portátil para Windows.
 
-[Não lançado]: https://github.com/tonefx-hub/tonefx-vfx-studio/compare/v0.0.3...HEAD
+[Não lançado]: https://github.com/tonefx-hub/tonefx-vfx-studio/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/tonefx-hub/tonefx-vfx-studio/releases/tag/v0.0.4
 [0.0.3]: https://github.com/tonefx-hub/tonefx-vfx-studio/releases/tag/v0.0.3
 [0.0.1]: https://github.com/tonefx-hub/tonefx-vfx-studio/releases/tag/v0.0.1

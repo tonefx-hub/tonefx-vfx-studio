@@ -112,12 +112,16 @@ export function Editor({ id, back }: { id: string; back: () => void }) {
     })()
   }, [p, id, canAi])
 
-  // our run ended: the server changed effect.c / manifest.json, take them
+  // our run ended: the server changed effect.c / manifest.json, take them. When the effect built, open Preview and process it
+  const built = ai.status === 'done' && !!ai.final?.ok
   useEffect(() => {
     if (expect === null || !mine || !terminal(ai.status)) return
     setExpect(null); setCancelling(false); setSyncing(true)
-    api.project(id).then(take).catch(e => setErr(e.message)).finally(() => setSyncing(false))
-  }, [ai.status, mine, expect, id, take])
+    api.project(id).then(x => {
+      take(x)
+      if (built) { setMode('test'); setProcessRequest(request => request + 1) }
+    }).catch(e => setErr(e.message)).finally(() => setSyncing(false))
+  }, [ai.status, built, mine, expect, id, take])
 
   const save = useCallback(async (): Promise<boolean> => {
     const { source, manifest, dirty } = live.current

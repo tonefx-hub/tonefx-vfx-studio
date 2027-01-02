@@ -79,12 +79,15 @@ export function TestPanel({ pid, manifest, beforeRender, onSettings, processRequ
     setBusy(false)
   }, [rec, busy, beforeRender, pid, knobs, tail])
 
-  // Wait for the clip to load if needed; render() queues the request when audio is already processing.
+  // Wait for the clip to load if needed, and for the knobs to match a manifest that has just changed (the AI may have
+  // replaced them); render() queues the request when audio is already processing.
+  const knobsReady = Object.keys(knobs).length === manifest.params.length
+    && manifest.params.every(p => knobs[p.name] >= p.min && knobs[p.name] <= p.max)
   useEffect(() => {
-    if (!rec || processRequest === processedRequest.current) return
+    if (!rec || !knobsReady || processRequest === processedRequest.current) return
     processedRequest.current = processRequest
     void render()
-  }, [processRequest, rec, render])
+  }, [processRequest, rec, knobsReady, render])
 
   // re-render shortly after a knob moves; one render at a time, the latest settings win
   const first = useRef(true)

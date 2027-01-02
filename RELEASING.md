@@ -19,11 +19,10 @@ commit. Internal refactors and test changes do not go there.
 
 ## Which version
 
-| Change | 0.x.y (now) | From 1.0.0 |
-|---|---|---|
-| The person must do something, or something that worked is gone | minor, under **Compatibilidade** | major |
-| Something new | minor | minor |
-| Only corrections and small improvements | patch | patch |
+Look at the last one published first: `gh release list` and `git ls-remote --tags origin`.
+
+**Now, in 0.0.x, every release adds one to the last number**, whatever it brings: after 0.0.3 comes 0.0.4. Moving to 0.1.0 or 1.0.0 is the
+owner's decision: do not propose it as the next version by yourself. What asks something of the person goes under **Compatibilidade**.
 
 To try the packages before everybody gets them, use a pre-release: `vX.Y.Z-rc1`, with the version `X.Y.Z` in the files. It does not become
 the latest release.
